@@ -1,3 +1,6 @@
+
+import { app } from '@/app/lib/firebase'
+
 import Image from "next/image";
 
 export default function AdminTmporary() {
@@ -35,7 +38,7 @@ export default function AdminTmporary() {
             >
               Learning
             </a>{" "}
-            center.
+            center. 
           </p>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
