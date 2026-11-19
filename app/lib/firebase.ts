@@ -1,6 +1,7 @@
-
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAnalytics, isSupported, type Analytics } from "firebase/analytics";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore/lite";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
@@ -16,6 +17,10 @@ const firebaseConfig = {
 export const app = getApps().length
   ? getApp()
   : initializeApp(firebaseConfig);
+
+// Export Authentication and Firestore database services
+export const auth = getAuth(app);
+export const db = getFirestore(app);
 
 // Initialize Analytics only in supported browser environments
 export let analytics: Analytics | null = null;
