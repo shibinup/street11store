@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { adminLoginWithCredentials } from "@/app/(auth)/api/adminLogin/route";
+
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -32,7 +32,25 @@ export default function AdminLoginPage() {
     try {
       // 1. Verify Firestore users collection & isAdmin flag
       // 2. Perform Firebase Auth login if approved
-      await adminLoginWithCredentials(trimmedEmail, password);
+      
+
+    const response = await fetch("/api/adminLogin", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email: trimmedEmail,
+      password,
+    }),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.message || "Authentication failed.");
+  }
+
 
       setIsSuccess(true);
       setStatusMessage("Authorized! Redirecting to Admin Dashboard...");

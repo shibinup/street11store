@@ -1,72 +1,101 @@
-import { auth } from '@/app/lib/firebase';
+
+import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/app/lib/firebase";
 import {
   signInWithEmailAndPassword,
   signOut,
-  type UserCredential,
 } from "firebase/auth";
 
-export interface AdminLoginResult {
-  success: boolean;
-  user: UserCredential["user"];
-}
-
-/**
- * Authenticates an admin directly via Firebase Auth.
- */
-export async function adminLoginWithCredentials(
-  rawEmail: string,
-  rawPassword: string
-): Promise<AdminLoginResult> {
-  const email = rawEmail.trim().toLowerCase();
-  const password = rawPassword;
-
-  if (!email || !password) {
-    throw new Error("Please enter both email and password.");
-  }
-
-  // Basic format check
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
-    throw new Error("Please enter a valid email address.");
-  }
-
+export async function POST(request: NextRequest) {
   try {
-    const credential = await signInWithEmailAndPassword(auth, email, password);
-      const user = credential.user;
+    const { email: rawEmail, password } = await request.json();
 
-    // 2. Immediately fetch the token result (pass 'true' to force a fresh token)
+    const email = rawEmail?.trim().toLowerCase();
+
+    // Validate inputs
+    if (!email || !password) {
+      return NextResponse.json(
+        { success: false, message: "Please enter both email and password." },
+        { status: 400 }
+      );
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(email)) {
+      return NextResponse.json(
+        { success: false, message: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    // Authenticate using Firebase Client SDK
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
+
+    const user = credential.user;
+
+    // Force refresh to get latest custom claims
     const idTokenResult = await user.getIdTokenResult(true);
+    console.log("safaa id token result is",idTokenResult.claims)
 
-     if (idTokenResult.claims.admin !== true) {
-    // Sign out the user so they don't stay logged in on the client
-    await signOut(auth);
-    throw new Error("Access denied: User does not have admin privileges.");
-  }
+    // Check admin custom claim
+    if (idTokenResult.claims.admin !== true) {
+      await signOut(auth);
 
-    console.log("heyyyyy safaaaaaaa    Custom Claims:", idTokenResult.claims);
-    return {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Access denied: User does not have admin privileges.",
+        },
+        { status: 403 }
+      );
+    }
+
+    // Return successful response
+    return NextResponse.json({
       success: true,
-      user: credential.user,
-    };
-  } catch (authError: unknown) {
-  
-    const errorObj = authError as { code?: string; message?: string };
+      message: "Admin login successful",
+      user: {
+        uid: user.uid,
+        email: user.email,
+      },
+      idToken: idTokenResult.token,
+    });
+
+  } catch (error: unknown) {
+    const errorObj = error as { code?: string; message?: string };
+
+    let message = "Authentication failed. Please try again.";
+    let status = 401;
 
     switch (errorObj?.code) {
       case "auth/invalid-credential":
       case "auth/wrong-password":
-        throw new Error("Invalid email or password. Please check your credentials.");
+      case "auth/user-not-found":
+        message = "Invalid email or password.";
+        break;
+
       case "auth/too-many-requests":
-        throw new Error(
-          "Too many failed login attempts. For security, please wait a few moments before trying again."
-        );
+        message = "Too many failed login attempts. Please try again later.";
+        status = 429;
+        break;
+
       case "auth/user-disabled":
-        throw new Error("This account has been disabled by an administrator.");
+        message = "This account has been disabled.";
+        break;
+
       default:
-        throw new Error(
-          errorObj?.message || "Authentication failed. Please try again."
-        );
+        message = errorObj?.message || message;
     }
+
+    return NextResponse.json(
+      { success: false, message },
+      { status }
+    );
   }
 }
 
