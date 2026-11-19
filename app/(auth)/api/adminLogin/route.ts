@@ -40,8 +40,7 @@ export async function POST(request: NextRequest) {
 
     // Force refresh to get latest custom claims
     const idTokenResult = await user.getIdTokenResult(true);
-    console.log("safaa id token result is",idTokenResult.claims)
-
+   
     // Check admin custom claim
     if (idTokenResult.claims.admin !== true) {
       await signOut(auth);
