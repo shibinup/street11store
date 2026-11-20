@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid or expired token" }, { status: 401 });
   }
-  console.log("shibuuuu claim.admin===",claims.admin)
+
   // 3. Check admin custom claim
   if (claims.admin !== true) {
 

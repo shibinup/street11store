@@ -22,6 +22,7 @@ export default function AdminDashboardPage() {
     try {
       const user = auth.currentUser;
       if (!user) {
+        
         router.replace("/adminLogin");
         return;
       }
@@ -42,12 +43,16 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user) router.replace("/adminLogin");
-      else loadStats();
+      if (!user) {
+        console.log("!user called so routed back")
+        router.replace("/adminLogin")
+        ;}
+
+      else {loadStats();}
     });
     return () => unsub();
   }, [router, loadStats]);

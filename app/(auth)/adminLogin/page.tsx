@@ -1,5 +1,8 @@
 "use client";
 
+import { signInWithEmailAndPassword} from "firebase/auth";
+import { auth } from "@/app/lib/firebase";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -32,16 +35,15 @@ export default function AdminLoginPage() {
     try {
       // 1. Verify Firestore users collection & isAdmin flag
       // 2. Perform Firebase Auth login if approved
-      
-
-    const response = await fetch("/api/adminLogin", {
+    const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+    const idTokenResult = await cred.user.getIdTokenResult(true);
+    const response = await fetch("/api/adminLoginCheck", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      email: trimmedEmail,
-      password,
+      idTokenResult
     }),
   });
 

@@ -8,38 +8,11 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
-    const { email: rawEmail, password } = await request.json();
-
-    const email = rawEmail?.trim().toLowerCase();
-
-    // Validate inputs
-    if (!email || !password) {
-      return NextResponse.json(
-        { success: false, message: "Please enter both email and password." },
-        { status: 400 }
-      );
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(email)) {
-      return NextResponse.json(
-        { success: false, message: "Please enter a valid email address." },
-        { status: 400 }
-      );
-    }
-
-    // Authenticate using Firebase Client SDK
-    const credential = await signInWithEmailAndPassword(
-      auth,
-      email,
-      password
-    );
-
-    const user = credential.user;
+    
 
     // Force refresh to get latest custom claims
-    const idTokenResult = await user.getIdTokenResult(true);
+    const {idTokenResult }= await request.json();
+    
    
     // Check admin custom claim
     if (idTokenResult.claims.admin !== true) {
@@ -58,10 +31,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: "Admin login successful",
-      user: {
-        uid: user.uid,
-        email: user.email,
-      },
       idToken: idTokenResult.token,
     });
 
@@ -72,6 +41,7 @@ export async function POST(request: NextRequest) {
     let status = 401;
 
     switch (errorObj?.code) {
+
       case "auth/invalid-credential":
       case "auth/wrong-password":
       case "auth/user-not-found":
