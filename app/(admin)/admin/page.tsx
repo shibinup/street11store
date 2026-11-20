@@ -47,12 +47,8 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (!user) {
-        console.log("!user called so routed back")
-        router.replace("/adminLogin")
-        ;}
-
-      else {loadStats();}
+      if (!user) router.replace("/adminLogin")
+      else loadStats();
     });
     return () => unsub();
   }, [router, loadStats]);
