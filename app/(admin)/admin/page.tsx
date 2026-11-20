@@ -56,7 +56,7 @@ export default function AdminDashboardPage() {
   const cards = [
     {
       title: "Products",
-      href: "/admin/products",
+      href: "/adminProducts",
       count: stats?.products,
       desc: "Manage your store catalogue",
       icon: (
