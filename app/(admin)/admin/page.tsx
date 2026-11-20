@@ -37,7 +37,7 @@ export default function AdminDashboardPage() {
         return;
       }
       if (!res.ok) throw new Error("Failed to load dashboard data");
-      setStats(await res.json());
+        setStats(await res.json());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally {
