@@ -277,6 +277,7 @@ export default function AdminProductsPage() {
     }).format(price);
   };
 
+  
 
   if (loading && products.length === 0) {
     return <Loading message="Loading latest products..." />;
@@ -598,122 +599,97 @@ export default function AdminProductsPage() {
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-white/5">
-                    {products.map((product) => {
-                      const inStock = (product.stock ?? 0) > 0;
+                 <tbody className="divide-y divide-white/5">
+  {products.map((product) => {
+    const inStock = (product.stock ?? 0) > 0;
 
-                      return (
-                        <tr
-                          key={product.id}
-                          className="group transition duration-150 hover:bg-white/[0.02]"
-                        >
-                          {/* Product Image & Name */}
-                          <td className="py-4 pl-6 pr-3">
-                            <div className="flex items-center gap-3.5">
-                              {/* Thumbnail */}
-                              <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] flex items-center justify-center">
-                                {product.imageUrl ? (
-                                  <img
-                                    src={product.imageUrl}
-                                    alt={product.name}
-                                    className="h-full w-full object-cover"
-                                    onError={(e) => {
-                                      // Fallback on broken image
-                                      (e.target as HTMLElement).style.display = "none";
-                                    }}
-                                  />
-                                ) : (
-                                  <svg
-                                    className="h-5 w-5 text-neutral-600"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                                    />
-                                  </svg>
-                                )}
-                              </div>
+    return (
+      <tr
+        key={product.id}
+        onClick={() => router.push(`/adminProducts/${product.id}`)}
+        className="group cursor-pointer transition duration-150 hover:bg-white/[0.04]"
+      >
+        {/* Product Image & Name */}
+        <td className="py-4 pl-6 pr-3">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a]">
+              {product.imageUrl ? (
+                <img
+                  src={product.imageUrl}
+                  alt={product.name}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              ) : (
+                <svg
+                  className="h-5 w-5 text-neutral-600"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16"
+                  />
+                </svg>
+              )}
+            </div>
 
-                              <div className="max-w-xs">
-                                <h4 className="font-semibold text-white group-hover:text-yellow-400 transition truncate">
-                                  {product.name}
-                                </h4>
-                                {product.description && (
-                                  <p className="line-clamp-1 text-xs text-neutral-400">
-                                    {product.description}
-                                  </p>
-                                )}
-                                <span className="text-[10px] text-neutral-500 font-mono">
-                                  ID: {product.id.slice(0, 8)}...
-                                </span>
-                              </div>
-                            </div>
-                          </td>
+            <div className="max-w-xs">
+              <h4 className="font-semibold text-white transition group-hover:text-yellow-400">
+                {product.name}
+              </h4>
 
-                          {/* Category */}
+              {product.description && (
+                <p className="line-clamp-1 text-xs text-neutral-400">
+                  {product.description}
+                </p>
+              )}
 
-                          {/* Price */}
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            <span className="font-bold text-yellow-400 text-base">
-                              {formatPrice(product.price)}
-                            </span>
-                          </td>
+              <span className="font-mono text-[10px] text-neutral-500">
+                ID: {product.id.slice(0, 8)}...
+              </span>
+            </div>
+          </div>
+        </td>
 
- 
+        {/* Price */}
+        <td className="whitespace-nowrap px-4 py-4">
+          <span className="text-base font-bold text-yellow-400">
+            {formatPrice(product.price)}
+          </span>
+        </td>
 
-                          {/* Added Date */}
-                          <td className="px-4 py-4 whitespace-nowrap text-xs text-neutral-400">
-                            {formatDate(product.createdAt)}
-                          </td>
+        {/* Added Date */}
+        <td className="whitespace-nowrap px-4 py-4 text-xs text-neutral-400">
+          {formatDate(product.createdAt)}
+        </td>
 
-                          {/* Actions */}
-                          <td className="py-4 pl-3 pr-6 text-right whitespace-nowrap">
-                            <button
-                              onClick={() => handleDeleteProduct(product.id, product.name)}
-                              disabled={deletingId === product.id}
-                              className="rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-400 transition hover:border-red-500/50 hover:bg-red-500/20 disabled:opacity-50"
-                              title="Delete product"
-                            >
-                              {deletingId === product.id ? (
-                                <svg
-                                  className="h-4 w-4 animate-spin"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
-                                  />
-                                </svg>
-                              ) : (
-                                <svg
-                                  className="h-4 w-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                  />
-                                </svg>
-                              )}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+        {/* Actions */}
+        <td
+          className="whitespace-nowrap py-4 pl-3 pr-6 text-right"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={() =>
+              handleDeleteProduct(product.id, product.name)
+            }
+            disabled={deletingId === product.id}
+            className="rounded-lg border border-red-500/20 bg-red-500/10 p-2 text-red-400 transition hover:border-red-500/50 hover:bg-red-500/20 disabled:opacity-50"
+            title="Delete product"
+          >
+            {/* Keep your existing loading/delete SVG icons here */}
+            Delete
+          </button>
+        </td>
+      </tr>
+    );
+  })}
+</tbody>
                 </table>
               </div>
 
