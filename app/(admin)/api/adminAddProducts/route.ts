@@ -3,8 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 
-
-
 const MAX_IMAGES = 3;
 const MIN_IMAGES = 1;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -16,6 +14,15 @@ const ALLOWED_TYPES = [
   "image/png",
   "image/webp",
 ];
+
+const ALLOWED_CUSTOMIZATION_METHODS = [
+  "normal",
+  "embroidery",
+  "sublimation",
+] as const;
+
+type CustomizationMethod =
+  (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];
 
 interface UploadedImage {
   url: string;
@@ -164,9 +171,13 @@ export async function POST(request: NextRequest) {
     // ----------------------------------
 
     if (decodedToken.admin !== true) {
-   
-       return NextResponse.json({ error: "Forbidden: admin only" }, { status: 403 });
-     }
+      return NextResponse.json(
+        {
+          error: "Forbidden: admin only",
+        },
+        { status: 403 }
+      );
+    }
 
     // ----------------------------------
     // 3. Read form data
@@ -177,6 +188,10 @@ export async function POST(request: NextRequest) {
     const name = formData.get("name");
     const priceValue = formData.get("price");
     const description = formData.get("description");
+
+    const customizationMethod = formData.get(
+      "customizationMethod"
+    );
 
     const files = formData.getAll("images");
 
@@ -208,7 +223,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Product name is required (maximum 100 characters).",
+          message:
+            "Product name is required (maximum 100 characters).",
         },
         { status: 400 }
       );
@@ -221,11 +237,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Description is required (maximum 2000 characters).",
+          message:
+            "Description is required (maximum 2000 characters).",
         },
         { status: 400 }
       );
     }
+
+    // ----------------------------------
+    // 5. Validate customization method
+    // ----------------------------------
+
+    if (
+      typeof customizationMethod !== "string" ||
+      !ALLOWED_CUSTOMIZATION_METHODS.includes(
+        customizationMethod as CustomizationMethod
+      )
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please select a valid customization method.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const validatedCustomizationMethod =
+      customizationMethod as CustomizationMethod;
+
+    // ----------------------------------
+    // 6. Validate price
+    // ----------------------------------
 
     if (
       !/^\d+(?:\.\d{1,2})?$/.test(priceValue.trim())
@@ -240,8 +283,6 @@ export async function POST(request: NextRequest) {
     }
 
     const price = Number(priceValue);
-
-   
 
     if (
       !Number.isFinite(price) ||
@@ -258,7 +299,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ----------------------------------
-    // 5. Validate image count
+    // 7. Validate image count
     // ----------------------------------
 
     if (
@@ -316,7 +357,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ----------------------------------
-    // 6. Upload images to ImgBB
+    // 8. Upload images to ImgBB
     // ----------------------------------
 
     uploadedImages = await Promise.all(
@@ -328,18 +369,19 @@ export async function POST(request: NextRequest) {
     );
 
     // ----------------------------------
-    // 7. Create Firestore product
+    // 9. Create Firestore product
     // ----------------------------------
 
     const productData = {
       name: trimmedName,
-
 
       price,
 
       currency: "INR",
 
       description: trimmedDescription,
+
+      customizationMethod: validatedCustomizationMethod,
 
       images: imageUrls,
 
@@ -355,7 +397,7 @@ export async function POST(request: NextRequest) {
       .add(productData);
 
     // ----------------------------------
-    // 8. Return success response
+    // 10. Return success response
     // ----------------------------------
 
     return NextResponse.json(
@@ -369,6 +411,7 @@ export async function POST(request: NextRequest) {
           price,
           currency: "INR",
           description: trimmedDescription,
+          customizationMethod: validatedCustomizationMethod,
           images: imageUrls,
           imageUrl: imageUrls[0],
           createdBy: decodedToken.uid,
@@ -378,11 +421,10 @@ export async function POST(request: NextRequest) {
     );
 
   } catch (error) {
-
     console.error("ADD_PRODUCT_ERROR:", error);
 
     // ----------------------------------
-    // 9. Cleanup uploaded images
+    // 11. Cleanup uploaded images
     // if Firestore operation failed
     // ----------------------------------
 

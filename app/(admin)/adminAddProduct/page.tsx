@@ -12,6 +12,8 @@ interface ImagePreview {
   preview: string;
 }
 
+type CustomizationMethod = "normal" | "embroidery" | "sublimation";
+
 export default function AddProductPage() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -19,6 +21,9 @@ export default function AddProductPage() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+
+  const [customizationMethod, setCustomizationMethod] =
+    useState<CustomizationMethod>("normal");
 
   const [images, setImages] = useState<ImagePreview[]>([]);
   const [loading, setLoading] = useState(false);
@@ -48,6 +53,7 @@ export default function AddProductPage() {
     };
   }, [images]);
 
+  // Handle image selection
   const handleImageChange = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -63,11 +69,12 @@ export default function AddProductPage() {
     }
 
     const invalidFile = selectedFiles.find(
-      (file) => !file.type.startsWith("image/")
+      (file) =>
+        !["image/jpeg", "image/png", "image/webp"].includes(file.type)
     );
 
     if (invalidFile) {
-      setError("Please select valid image files.");
+      setError("Only JPG, PNG and WEBP images are allowed.");
       e.target.value = "";
       return;
     }
@@ -92,6 +99,7 @@ export default function AddProductPage() {
     e.target.value = "";
   };
 
+  // Remove image
   const removeImage = (index: number) => {
     setImages((prev) => {
       URL.revokeObjectURL(prev[index].preview);
@@ -99,6 +107,7 @@ export default function AddProductPage() {
     });
   };
 
+  // Submit product
   const handleSubmit = async (
     e: React.FormEvent<HTMLFormElement>
   ) => {
@@ -112,13 +121,23 @@ export default function AddProductPage() {
       return;
     }
 
-   
     const numericPrice = Number(price);
 
-
-
-    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+    if (
+      !Number.isFinite(numericPrice) ||
+      numericPrice <= 0 ||
+      !Number.isSafeInteger(Math.round(numericPrice * 100))
+    ) {
       setError("Enter a valid product price.");
+      return;
+    }
+
+    if (
+      !["normal", "embroidery", "sublimation"].includes(
+        customizationMethod
+      )
+    ) {
+      setError("Please select a valid customization method.");
       return;
     }
 
@@ -145,6 +164,9 @@ export default function AddProductPage() {
       formData.append("price", String(numericPrice));
       formData.append("description", description.trim());
 
+      // Customization method
+      formData.append("customizationMethod", customizationMethod);
+
       images.forEach(({ file }) => {
         formData.append("images", file);
       });
@@ -167,15 +189,14 @@ export default function AddProductPage() {
 
       // Reset form
       setName("");
-      
       setPrice("");
       setDescription("");
+      setCustomizationMethod("normal");
       setImages([]);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-
     } catch (err) {
       setError(
         err instanceof Error
@@ -188,19 +209,15 @@ export default function AddProductPage() {
   };
 
   if (authLoading) {
-    return (
-      <Loading/>
-    );
+    return <Loading />;
   }
 
   return (
     <main className="min-h-screen bg-black text-white px-4 py-8 sm:px-6 lg:px-8">
-
       <div className="max-w-4xl mx-auto">
 
         {/* Header */}
         <header className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-
           <div>
             <p className="text-yellow-400 text-xs font-bold tracking-[0.3em] uppercase mb-2">
               STREET 11 STORE
@@ -222,7 +239,6 @@ export default function AddProductPage() {
           >
             Back to Dashboard
           </button>
-
         </header>
 
         {/* Form */}
@@ -246,7 +262,6 @@ export default function AddProductPage() {
 
           {/* Product Information */}
           <section className="space-y-5">
-
             <h2 className="text-lg font-bold border-b border-gray-800 pb-3">
               Product Information
             </h2>
@@ -268,32 +283,55 @@ export default function AddProductPage() {
               />
             </div>
 
-            {/* Size and Price */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {/* Price */}
+            <div>
+              <label className="block text-sm font-semibold mb-2">
+                Price (INR) <span className="text-yellow-400">*</span>
+              </label>
 
-              <div>
-                <label className="block text-sm font-semibold mb-2">
-                  Price (INR) <span className="text-yellow-400">*</span>
-                </label>
+              <div className="relative">
+                <span className="absolute left-4 top-3 text-yellow-400 font-bold">
+                  ₹
+                </span>
 
-                <div className="relative">
-                  <span className="absolute left-4 top-3 text-yellow-400 font-bold">
-                    ₹
-                  </span>
-
-                  <input
-                    type="number"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder="Enter price"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    className="w-full bg-black border border-gray-700 rounded-xl pl-9 pr-4 py-3 outline-none focus:border-yellow-400 transition placeholder:text-gray-600"
-                  />
-                </div>
+                <input
+                  type="number"
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  placeholder="Enter price"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  className="w-full bg-black border border-gray-700 rounded-xl pl-9 pr-4 py-3 outline-none focus:border-yellow-400 transition placeholder:text-gray-600"
+                />
               </div>
+            </div>
 
+            {/* Customization Method */}
+            <div>
+              <label className="block text-sm font-semibold mb-2">
+                Customization Method{" "}
+                <span className="text-yellow-400">*</span>
+              </label>
+
+              <select
+                value={customizationMethod}
+                onChange={(e) =>
+                  setCustomizationMethod(
+                    e.target.value as CustomizationMethod
+                  )
+                }
+                required
+                className="w-full bg-black border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-yellow-400 transition"
+              >
+                <option value="normal">Normal</option>
+                <option value="embroidery">Embroidery</option>
+                <option value="sublimation">Sublimation</option>
+              </select>
+
+              <p className="text-xs text-gray-500 mt-2">
+                Select the customization method available for this product.
+              </p>
             </div>
 
             {/* Description */}
@@ -316,14 +354,11 @@ export default function AddProductPage() {
                 {description.length}/2000
               </p>
             </div>
-
           </section>
 
           {/* Image Upload */}
           <section className="space-y-5">
-
             <div className="flex justify-between items-center border-b border-gray-800 pb-3">
-
               <h2 className="text-lg font-bold">
                 Product Images
               </h2>
@@ -331,13 +366,12 @@ export default function AddProductPage() {
               <span className="text-xs text-yellow-400 font-semibold">
                 Required: 1–3 images
               </span>
-
             </div>
 
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               multiple
               onChange={handleImageChange}
               className="hidden"
@@ -350,7 +384,6 @@ export default function AddProductPage() {
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full min-h-44 border-2 border-dashed border-gray-700 hover:border-yellow-400 rounded-2xl flex flex-col items-center justify-center gap-3 transition bg-black/50"
               >
-
                 <div className="w-12 h-12 rounded-full bg-yellow-400/10 flex items-center justify-center text-yellow-400 text-2xl">
                   +
                 </div>
@@ -368,20 +401,17 @@ export default function AddProductPage() {
                     {images.length}/3 images selected
                   </p>
                 </div>
-
               </button>
             )}
 
             {/* Image previews */}
             {images.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-
                 {images.map((image, index) => (
                   <div
                     key={image.preview}
                     className="relative group rounded-xl overflow-hidden border border-gray-700 aspect-square"
                   >
-
                     <img
                       src={image.preview}
                       alt={`Product preview ${index + 1}`}
@@ -400,28 +430,23 @@ export default function AddProductPage() {
                     >
                       ×
                     </button>
-
                   </div>
                 ))}
-
               </div>
             )}
 
             <p className="text-xs text-gray-500">
               At least one image is required. You can select up to three images.
             </p>
-
           </section>
 
           {/* Submit */}
           <div className="pt-4 border-t border-gray-800">
-
             <button
               type="submit"
               disabled={loading}
               className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed text-black font-black rounded-xl py-4 transition flex items-center justify-center gap-3"
             >
-
               {loading ? (
                 <>
                   <span className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -430,18 +455,15 @@ export default function AddProductPage() {
               ) : (
                 "ADD PRODUCT"
               )}
-
             </button>
-
           </div>
-
         </form>
 
         <footer className="text-center text-xs text-gray-600 mt-8">
           © {new Date().getFullYear()} STREET 11 STORE. ALL RIGHTS RESERVED.
         </footer>
-
       </div>
     </main>
   );
 }
+
