@@ -308,31 +308,57 @@ export default function AddProductPage() {
             </div>
 
             {/* Customization Method */}
-            <div>
-              <label className="block text-sm font-semibold mb-2">
-                Customization Method{" "}
-                <span className="text-yellow-400">*</span>
-              </label>
+           <div className="w-full">
+  <label
+    htmlFor="customization-method"
+    className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-gray-200"
+  >
+    Customization Method <span className="text-yellow-400">*</span>
+  </label>
 
-              <select
-                value={customizationMethod}
-                onChange={(e) =>
-                  setCustomizationMethod(
-                    e.target.value as CustomizationMethod
-                  )
-                }
-                required
-                className="w-full bg-black border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-yellow-400 transition"
-              >
-                <option value="normal">Normal</option>
-                <option value="embroidery">Embroidery</option>
-                <option value="sublimation">Sublimation</option>
-              </select>
+  <div className="relative">
+    <select
+      id="customization-method"
+      value={customizationMethod}
+      onChange={(e) =>
+        setCustomizationMethod(e.target.value as CustomizationMethod)
+      }
+      required
+      className="w-full appearance-none bg-black text-white text-sm sm:text-base border border-gray-700 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 transition duration-200 cursor-pointer"
+    >
+      <option value="normal" className="bg-black text-white">
+        Normal
+      </option>
+      <option value="embroidery" className="bg-black text-white">
+        Embroidery
+      </option>
+      <option value="sublimation" className="bg-black text-white">
+        Sublimation
+      </option>
+    </select>
 
-              <p className="text-xs text-gray-500 mt-2">
-                Select the customization method available for this product.
-              </p>
-            </div>
+    {/* Custom responsive dropdown arrow */}
+    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-gray-400">
+      <svg
+        className="h-4 w-4 sm:h-5 sm:w-5"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M19 9l-7 7-7-7"
+        />
+      </svg>
+    </div>
+  </div>
+
+  <p className="text-[11px] sm:text-xs text-gray-400 mt-1.5 sm:mt-2 leading-relaxed">
+    Select the customization method available for this product.
+  </p>
+</div>
 
             {/* Description */}
             <div>

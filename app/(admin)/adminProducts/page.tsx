@@ -199,7 +199,7 @@ export default function AdminProductsPage() {
       const token = await user.getIdToken();
 
       const res = await fetch(
-        `/api/products?id=${encodeURIComponent(id)}`,
+        `/api/adminProducts?id=${encodeURIComponent(id)}`,
         {
           method: "DELETE",
           headers: {
@@ -676,6 +676,7 @@ export default function AdminProductsPage() {
         >
           <button
             onClick={() =>
+
               handleDeleteProduct(product.id, product.name)
             }
             disabled={deletingId === product.id}
@@ -762,8 +763,11 @@ export default function AdminProductsPage() {
                         </div>
 
                         <button
-                          onClick={() => handleDeleteProduct(product.id, product.name)}
-                          disabled={deletingId === product.id}
+                       onClick={(e) => {
+                   e.stopPropagation();
+                 handleDeleteProduct(product.id, product.name);
+              }}
+             disabled={deletingId === product.id}
                           className="flex items-center gap-1 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 transition hover:bg-red-500/20"
                         >
                           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">

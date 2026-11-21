@@ -251,3 +251,86 @@ export async function GET(req: NextRequest) {
   }
 }
 
+export async function DELETE(req: NextRequest) {
+  try {
+    // 1. Verify Firebase authentication token
+    const authHeader = req.headers.get("authorization");
+
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { error: "Unauthorized: Missing authentication token" },
+        { status: 401 }
+      );
+    }
+
+    const token = authHeader.substring(7);
+
+    const decodedToken = await adminAuth.verifyIdToken(token);
+
+    // 2. Verify admin privileges
+    if (decodedToken.admin !== true) {
+      return NextResponse.json(
+        { error: "Forbidden: Admin access required" },
+        { status: 403 }
+      );
+    }
+
+    // 3. Get product ID from query parameters
+    const productId = req.nextUrl.searchParams.get("id");
+
+    if (!productId || !productId.trim()) {
+      return NextResponse.json(
+        { error: "Product ID is required" },
+        { status: 400 }
+      );
+    }
+
+    // 4. Get Firestore product reference
+    const productRef = adminDb
+      .collection("products")
+      .doc(productId);
+
+    // 5. Check whether product exists
+    const productSnap = await productRef.get();
+
+    if (!productSnap.exists) {
+      return NextResponse.json(
+        { error: "Product not found" },
+        { status: 404 }
+      );
+    }
+
+    // 6. Delete product from Firestore
+    await productRef.delete();
+
+    // 7. Return success response
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Product deleted successfully",
+        productId,
+      },
+      { status: 200 }
+    );
+
+  } catch (error) {
+    console.error("DELETE PRODUCT ERROR:", error);
+
+    // Invalid or expired Firebase token
+    if (
+      error instanceof Error &&
+      (error as { code?: string }).code ===
+        "auth/id-token-expired"
+    ) {
+      return NextResponse.json(
+        { error: "Session expired. Please login again." },
+        { status: 401 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: "Failed to delete product" },
+      { status: 500 }
+    );
+  }
+}
