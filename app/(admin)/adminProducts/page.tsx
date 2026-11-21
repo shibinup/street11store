@@ -277,7 +277,7 @@ export default function AdminProductsPage() {
     }).format(price);
   };
 
-  
+
 
   if (loading && products.length === 0) {
     return <Loading message="Loading latest products..." />;
@@ -697,9 +697,11 @@ export default function AdminProductsPage() {
               <div className="grid grid-cols-1 divide-y divide-white/10 md:hidden">
                 {products.map((product) => {
                   const inStock = (product.stock ?? 0) > 0;
-
+                  
+                  
                   return (
-                    <article key={product.id} className="p-4 sm:p-5 flex flex-col gap-3">
+                    
+                    <article key={product.id} onClick={() => router.push(`/adminProducts/${product.id}`)} className="p-4 sm:p-5 flex flex-col gap-3">
                       <div className="flex items-start gap-3">
                         {/* Thumbnail */}
                         <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] flex items-center justify-center">

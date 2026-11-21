@@ -251,7 +251,7 @@ export async function GET(
   context: RouteContext
 ) {
   try {
-    console.log("SHIBUUU GGET CALLED ")
+    
     // 1. Verify admin
     const authResult = await verifyAdmin(request);
 
