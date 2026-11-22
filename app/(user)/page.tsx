@@ -547,7 +547,7 @@ export default function UserHomePage() {
               href="#latest-drops"
               className="hover:text-yellow-400 transition-colors"
             >
-              Latest 10 Drops
+              New Arrivals
             </a>
 
             <a
@@ -625,16 +625,12 @@ export default function UserHomePage() {
 
               <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
 
-              <span>
-                {dataSource === "database"
-                  ? "LIVE FROM DATABASE • LATEST 10 ITEMS"
-                  : "PREVIEW COLLECTION • LATEST 10 ITEMS"}
-              </span>
+           
 
             </div>
 
             <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
-              LATEST <span className="text-yellow-400">10 PRODUCTS</span>
+              New <span className="text-yellow-400">Arrivals</span>
             </h2>
 
             <p className="text-zinc-400 text-sm sm:text-base mt-2 max-w-xl">
@@ -705,14 +701,7 @@ export default function UserHomePage() {
 
         {/* PROGRESS BAR */}
 
-        <div className="w-full bg-zinc-900 h-1.5 rounded-full overflow-hidden mb-8">
-          <div
-            className="bg-gradient-to-r from-yellow-400 to-yellow-600 h-full transition-all duration-300 rounded-full shadow-[0_0_10px_#facc15]"
-            style={{
-              width: `${Math.max(10, scrollProgress)}%`,
-            }}
-          />
-        </div>
+     
 
         {/* LOADING SKELETON */}
 
@@ -1257,11 +1246,6 @@ export default function UserHomePage() {
                 The premier hub for bespoke football kits, player
                 edition streetwear, and authentic embroidery craftsmanship.
               </p>
-
-              <div className="text-xs text-yellow-400/90 font-mono">
-                CR7 • MESSI • BELLINGHAM • THE LEGENDS LIVE HERE
-              </div>
-
             </div>
 
             {/* EXPLORE */}
@@ -1282,7 +1266,7 @@ export default function UserHomePage() {
 
                 <li>
                   <a href="#latest-drops" className="hover:text-yellow-400 transition-colors">
-                    Latest 10 Products
+                    New Arrivals
                   </a>
                 </li>
 
@@ -1329,58 +1313,12 @@ export default function UserHomePage() {
                   </span>
                 </li>
 
-                <li>
-                  <Link href="/adminLogin" className="text-zinc-500 hover:text-yellow-400 transition-colors">
-                    Admin Portal Login
-                  </Link>
-                </li>
-
               </ul>
             </div>
 
             {/* NEWSLETTER */}
 
-            <div>
-
-              <h5 className="text-xs font-mono uppercase tracking-widest text-yellow-400 mb-4">
-                Matchday Drop Alerts
-              </h5>
-
-              <p className="text-xs text-zinc-400 mb-3">
-                Be the first to secure limited-edition retro jerseys
-                and tournament specials.
-              </p>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-
-                  alert(
-                    "Thank you! You are on the Street 11 drop list."
-                  );
-
-                  e.currentTarget.reset();
-                }}
-                className="flex gap-2"
-              >
-
-                <input
-                  type="email"
-                  required
-                  placeholder="Enter your email"
-                  aria-label="Email address"
-                  className="bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-yellow-400 flex-1 min-w-0"
-                />
-
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-black text-xs uppercase tracking-wider rounded-lg transition-colors"
-                >
-                  Join
-                </button>
-
-              </form>
-            </div>
+            
 
           </div>
 
@@ -1392,9 +1330,7 @@ export default function UserHomePage() {
               STREET 11 STORE. ALL RIGHTS RESERVED.
             </p>
 
-            <p className="text-yellow-400/80">
-              BLACK & YELLOW EDITION • THE PITCH BELONGS TO US
-            </p>
+        
 
           </div>
 
