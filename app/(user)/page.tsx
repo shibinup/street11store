@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { db } from "@/app/lib/firebase";
-import { ArrowIcon } from "@/app/components/icon";
+import { ArrowIcon} from '@/app/components/icons'
 import PlayerJerseyShowcase from "@/app/components/PlayerJerseyShowcase";
 
 import {
