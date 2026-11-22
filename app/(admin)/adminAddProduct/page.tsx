@@ -13,6 +13,7 @@ interface ImagePreview {
 }
 
 type CustomizationMethod = "normal" | "embroidery" | "sublimation";
+type SleeveVariant = "full-sleeve" | "half-sleeve" | "five-sleeve";
 
 export default function AddProductPage() {
   const router = useRouter();
@@ -24,6 +25,9 @@ export default function AddProductPage() {
 
   const [customizationMethod, setCustomizationMethod] =
     useState<CustomizationMethod>("normal");
+
+  const [sleeveVariant, setSleeveVariant] =
+    useState<SleeveVariant>("full-sleeve");
 
   const [images, setImages] = useState<ImagePreview[]>([]);
   const [loading, setLoading] = useState(false);
@@ -141,6 +145,11 @@ export default function AddProductPage() {
       return;
     }
 
+    if (!["full-sleeve", "half-sleeve", "five-sleeve"].includes(sleeveVariant)) {
+      setError("Please select a valid sleeve variant.");
+      return;
+    }
+
     if (images.length < 1 || images.length > 3) {
       setError("Please select between 1 and 3 images.");
       return;
@@ -166,6 +175,7 @@ export default function AddProductPage() {
 
       // Customization method
       formData.append("customizationMethod", customizationMethod);
+      formData.append("sleeveVariant", sleeveVariant);
 
       images.forEach(({ file }) => {
         formData.append("images", file);
@@ -192,6 +202,7 @@ export default function AddProductPage() {
       setPrice("");
       setDescription("");
       setCustomizationMethod("normal");
+      setSleeveVariant("full-sleeve");
       setImages([]);
 
       if (fileInputRef.current) {
@@ -359,6 +370,52 @@ export default function AddProductPage() {
     Select the customization method available for this product.
   </p>
 </div>
+
+            {/* Sleeve Variant */}
+            <div className="w-full">
+              <label
+                htmlFor="sleeve-variant"
+                className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-gray-200"
+              >
+                Sleeve Variant <span className="text-yellow-400">*</span>
+              </label>
+
+              <div className="relative">
+                <select
+                  id="sleeve-variant"
+                  value={sleeveVariant}
+                  onChange={(e) =>
+                    setSleeveVariant(e.target.value as SleeveVariant)
+                  }
+                  required
+                  className="w-full appearance-none bg-black text-white text-sm sm:text-base border border-gray-700 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 transition duration-200 cursor-pointer"
+                >
+                  <option value="full-sleeve" className="bg-black text-white">Full Sleeve</option>
+                  <option value="half-sleeve" className="bg-black text-white">Half Sleeve</option>
+                  <option value="five-sleeve" className="bg-black text-white">Five Sleeve</option>
+                </select>
+
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-gray-400">
+                  <svg
+                    className="h-4 w-4 sm:h-5 sm:w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-gray-400 mt-1.5 sm:mt-2 leading-relaxed">
+                Select the sleeve style available for this product.
+              </p>
+            </div>
 
             {/* Description */}
             <div>
