@@ -26,7 +26,6 @@ interface ImagePreview {
   preview: string;
 }
 
-// Default export: provides the Suspense boundary required for useParams()
 export default function AdminProductDetailsPage() {
   return (
     <Suspense fallback={<Loading />}>
@@ -43,20 +42,16 @@ function AdminProductDetailsClient() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewsRef = useRef<ImagePreview[]>([]);
 
-  // Product state
   const [product, setProduct] = useState<Product | null>(null);
 
-  // Editable fields
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [customizationMethod, setCustomizationMethod] =
     useState<CustomizationMethod>("normal");
 
-  // Image state
   const [newImages, setNewImages] = useState<ImagePreview[]>([]);
 
-  // UI state
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -65,7 +60,6 @@ function AdminProductDetailsClient() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Keep track of preview URLs for unmount cleanup
   useEffect(() => {
     previewsRef.current = newImages;
   }, [newImages]);
@@ -78,7 +72,6 @@ function AdminProductDetailsClient() {
     };
   }, []);
 
-  // Fetch product
   const fetchProduct = useCallback(
     async (user: User) => {
       try {
@@ -107,7 +100,6 @@ function AdminProductDetailsClient() {
         const fetchedProduct: Product = data.product;
 
         setProduct(fetchedProduct);
-
         setName(fetchedProduct.name);
         setPrice(String(fetchedProduct.price));
         setDescription(fetchedProduct.description);
@@ -121,7 +113,6 @@ function AdminProductDetailsClient() {
     [productId]
   );
 
-  // Firebase authentication
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -136,7 +127,6 @@ function AdminProductDetailsClient() {
     return () => unsubscribe();
   }, [router, fetchProduct]);
 
-  // Handle new image selection
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || []);
 
@@ -175,11 +165,9 @@ function AdminProductDetailsClient() {
     }));
 
     setNewImages((prev) => [...prev, ...previews]);
-
     e.target.value = "";
   };
 
-  // Remove newly selected image
   const removeNewImage = (index: number) => {
     setNewImages((prev) => {
       URL.revokeObjectURL(prev[index].preview);
@@ -187,7 +175,6 @@ function AdminProductDetailsClient() {
     });
   };
 
-  // Cancel editing
   const handleCancel = () => {
     if (!product) return;
 
@@ -211,7 +198,6 @@ function AdminProductDetailsClient() {
     setSuccess("");
   };
 
-  // Update product
   const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -273,7 +259,6 @@ function AdminProductDetailsClient() {
       formData.append("description", description.trim());
       formData.append("customizationMethod", customizationMethod);
 
-      // If new images are selected, they replace existing images.
       newImages.forEach(({ file }) => {
         formData.append("images", file);
       });
@@ -296,7 +281,6 @@ function AdminProductDetailsClient() {
       }
 
       setProduct(data.product);
-
       setName(data.product.name);
       setPrice(String(data.product.price));
       setDescription(data.product.description);
@@ -321,26 +305,27 @@ function AdminProductDetailsClient() {
     }
   };
 
-  // Loading
   if (authLoading || loading) {
     return <Loading />;
   }
 
   if (!product) {
     return (
-      <main className="min-h-screen bg-black text-white flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-[#111] border border-gray-800 rounded-2xl p-8 text-center">
-          <div className="text-5xl mb-4">!</div>
+      <main className="min-h-screen bg-[#F7F5F0] text-black flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white border border-black/15 rounded-2xl p-8 text-center shadow-editorial">
+          <div className="text-5xl font-bebas mb-4 text-black">!</div>
 
-          <h1 className="text-xl font-bold mb-3">Product Not Found</h1>
+          <h1 className="font-bebas text-3xl uppercase tracking-wide mb-3 text-black">
+            Product Not Found
+          </h1>
 
-          <p className="text-gray-400 text-sm mb-6">
+          <p className="text-black/65 text-sm mb-6">
             {error || "This product does not exist or could not be loaded."}
           </p>
 
           <button
             onClick={() => router.push("/adminProducts")}
-            className="bg-yellow-400 text-black font-bold px-6 py-3 rounded-xl hover:bg-yellow-300"
+            className="bg-[#FAF9F6] border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] font-bold px-6 py-3 rounded-xl transition cursor-pointer"
           >
             Back to Products
           </button>
@@ -365,20 +350,20 @@ function AdminProductDetailsClient() {
       : [];
 
   return (
-    <main className="min-h-screen bg-black text-white px-4 py-6 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#F7F5F0] text-black px-4 py-6 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-8">
+        <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-8 border-b border-black/15 pb-6">
           <div>
-            <p className="text-yellow-400 text-xs font-bold tracking-[0.3em] mb-2">
+            <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em] mb-2">
               STREET 11 STORE
             </p>
 
-            <h1 className="text-3xl sm:text-4xl font-black">
-              Product <span className="text-yellow-400">Details</span>
+            <h1 className="font-bebas text-4xl sm:text-5xl uppercase tracking-wide text-black leading-none">
+              Product Details
             </h1>
 
-            <p className="text-gray-500 text-sm mt-2 break-all">
+            <p className="text-black/60 font-mono text-xs mt-2 break-all">
               Product ID: {product.id}
             </p>
           </div>
@@ -387,7 +372,7 @@ function AdminProductDetailsClient() {
             <button
               type="button"
               onClick={() => router.push("/adminProducts")}
-              className="border border-gray-700 hover:border-yellow-400 px-5 py-3 rounded-xl text-sm font-semibold transition"
+              className="border border-black/20 bg-white hover:border-black hover:bg-[#EFECE4] text-black px-5 py-3 rounded-xl text-sm font-semibold transition cursor-pointer"
             >
               ← Back
             </button>
@@ -400,7 +385,7 @@ function AdminProductDetailsClient() {
                   setSuccess("");
                   setEditMode(true);
                 }}
-                className="bg-yellow-400 hover:bg-yellow-300 text-black font-bold px-6 py-3 rounded-xl transition"
+                className="bg-[#FAF9F6] border-2 border-black hover:bg-black text-black hover:text-[#FAF9F6] font-bold px-6 py-3 rounded-xl transition cursor-pointer"
               >
                 ✎ Edit Product
               </button>
@@ -410,13 +395,13 @@ function AdminProductDetailsClient() {
 
         {/* Notifications */}
         {error && (
-          <div className="mb-6 bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl text-sm">
+          <div className="mb-6 bg-red-50 border border-red-300 text-red-700 p-4 rounded-xl text-sm">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mb-6 bg-green-500/10 border border-green-500/30 text-green-400 p-4 rounded-xl text-sm">
+          <div className="mb-6 bg-emerald-50 border border-emerald-300 text-emerald-800 p-4 rounded-xl text-sm">
             {success}
           </div>
         )}
@@ -424,11 +409,13 @@ function AdminProductDetailsClient() {
         <form onSubmit={handleUpdate}>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left: Product images */}
-            <section className="lg:col-span-1 bg-[#111] border border-[#292929] rounded-2xl p-5 sm:p-6 h-fit">
+            <section className="lg:col-span-1 bg-white border border-black/15 rounded-2xl p-5 sm:p-6 h-fit shadow-editorial">
               <div className="flex justify-between items-center mb-5">
-                <h2 className="font-bold text-lg">Product Images</h2>
+                <h2 className="font-bebas text-2xl uppercase tracking-wide text-black">
+                  Product Images
+                </h2>
 
-                <span className="text-yellow-400 text-xs">
+                <span className="text-black font-mono text-xs font-bold bg-[#EFECE4] px-2.5 py-1 rounded border border-black/15">
                   {existingImages.length} Images
                 </span>
               </div>
@@ -438,15 +425,16 @@ function AdminProductDetailsClient() {
                 {existingImages.map((image, index) => (
                   <div
                     key={`${image}-${index}`}
-                    className="relative aspect-square rounded-xl overflow-hidden border border-gray-800"
+                    className="relative aspect-square rounded-xl overflow-hidden border border-black/15 bg-[#EFECE4]"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={image}
                       alt={`Product image ${index + 1}`}
                       className="w-full h-full object-cover"
                     />
 
-                    <span className="absolute bottom-2 left-2 bg-black/80 text-yellow-400 text-xs px-2 py-1 rounded-md">
+                    <span className="absolute bottom-2 left-2 bg-[#FAF9F6]/90 border border-black/20 text-black text-xs px-2 py-1 rounded-md font-mono font-bold">
                       {index + 1}
                     </span>
                   </div>
@@ -456,12 +444,12 @@ function AdminProductDetailsClient() {
               {/* New images */}
               {editMode && (
                 <div className="mt-6 space-y-4">
-                  <div className="border-t border-gray-800 pt-5">
-                    <h3 className="font-semibold text-sm mb-2">
+                  <div className="border-t border-black/10 pt-5">
+                    <h3 className="font-semibold text-sm mb-2 text-black">
                       Replace Product Images
                     </h3>
 
-                    <p className="text-xs text-gray-500 mb-4">
+                    <p className="text-xs text-black/60 mb-4">
                       Selecting new images will replace all existing images.
                       Leave empty to keep the current images.
                     </p>
@@ -479,15 +467,15 @@ function AdminProductDetailsClient() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="w-full border-2 border-dashed border-gray-700 hover:border-yellow-400 rounded-xl p-6 text-center transition"
+                        className="w-full border-2 border-dashed border-black/25 hover:border-black rounded-xl p-6 text-center transition bg-[#FAF9F6] cursor-pointer"
                       >
-                        <span className="text-yellow-400 text-3xl">+</span>
+                        <span className="text-black text-3xl">+</span>
 
-                        <p className="text-sm font-semibold mt-2">
+                        <p className="text-sm font-semibold mt-2 text-black">
                           Choose New Images
                         </p>
 
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-black/55 mt-1">
                           JPG, PNG, WEBP • Maximum 5MB
                         </p>
                       </button>
@@ -496,7 +484,7 @@ function AdminProductDetailsClient() {
 
                   {newImages.length > 0 && (
                     <>
-                      <p className="text-xs text-yellow-400 font-semibold">
+                      <p className="text-xs text-black font-semibold font-mono">
                         New images: {newImages.length}/3
                       </p>
 
@@ -504,8 +492,9 @@ function AdminProductDetailsClient() {
                         {newImages.map((image, index) => (
                           <div
                             key={image.preview}
-                            className="relative aspect-square rounded-xl overflow-hidden border border-yellow-400/50"
+                            className="relative aspect-square rounded-xl overflow-hidden border-2 border-black bg-[#EFECE4]"
                           >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={image.preview}
                               alt={`New image ${index + 1}`}
@@ -516,12 +505,12 @@ function AdminProductDetailsClient() {
                               type="button"
                               onClick={() => removeNewImage(index)}
                               aria-label={`Remove new image ${index + 1}`}
-                              className="absolute top-2 right-2 w-8 h-8 rounded-full bg-red-600 text-white font-bold"
+                              className="absolute top-2 right-2 w-8 h-8 rounded-full bg-red-600 text-white font-bold cursor-pointer"
                             >
                               ×
                             </button>
 
-                            <span className="absolute bottom-2 left-2 bg-black/80 text-yellow-400 text-xs px-2 py-1 rounded">
+                            <span className="absolute bottom-2 left-2 bg-[#FAF9F6]/90 border border-black/20 text-black text-xs px-2 py-1 rounded font-mono font-bold">
                               New {index + 1}
                             </span>
                           </div>
@@ -534,12 +523,14 @@ function AdminProductDetailsClient() {
             </section>
 
             {/* Right: Product information */}
-            <section className="lg:col-span-2 bg-[#111] border border-[#292929] rounded-2xl p-5 sm:p-8">
-              <div className="flex items-center justify-between gap-3 border-b border-gray-800 pb-5 mb-6">
+            <section className="lg:col-span-2 bg-white border border-black/15 rounded-2xl p-5 sm:p-8 shadow-editorial">
+              <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-5 mb-6">
                 <div>
-                  <h2 className="text-xl font-bold">Product Information</h2>
+                  <h2 className="font-bebas text-2xl uppercase tracking-wide text-black">
+                    Product Information
+                  </h2>
 
-                  <p className="text-gray-500 text-xs mt-1">
+                  <p className="text-black/60 text-xs mt-1">
                     {editMode
                       ? "Update your product information below."
                       : "Complete product information."}
@@ -547,10 +538,10 @@ function AdminProductDetailsClient() {
                 </div>
 
                 <span
-                  className={`text-xs px-3 py-2 rounded-full font-semibold ${
+                  className={`text-xs px-3 py-2 rounded-full font-mono font-semibold border ${
                     editMode
-                      ? "bg-yellow-400/10 text-yellow-400"
-                      : "bg-green-400/10 text-green-400"
+                      ? "bg-[#EFECE4] text-black border-black"
+                      : "bg-emerald-50 text-emerald-800 border-emerald-300"
                   }`}
                 >
                   {editMode ? "EDIT MODE" : "VIEW MODE"}
@@ -560,7 +551,7 @@ function AdminProductDetailsClient() {
               <div className="space-y-6">
                 {/* Product Name */}
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
+                  <label className="block text-sm font-semibold mb-2 text-black">
                     Product Name
                   </label>
 
@@ -572,10 +563,10 @@ function AdminProductDetailsClient() {
                       maxLength={100}
                       required
                       placeholder="Product name"
-                      className="w-full bg-black border border-gray-700 focus:border-yellow-400 rounded-xl px-4 py-3 outline-none transition"
+                      className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none transition text-black"
                     />
                   ) : (
-                    <div className="bg-black border border-gray-800 rounded-xl px-4 py-3">
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3 text-black font-medium">
                       {product.name}
                     </div>
                   )}
@@ -583,13 +574,13 @@ function AdminProductDetailsClient() {
 
                 {/* Price */}
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
+                  <label className="block text-sm font-semibold mb-2 text-black">
                     Price
                   </label>
 
                   {editMode ? (
                     <div className="relative">
-                      <span className="absolute left-4 top-3 text-yellow-400 font-bold">
+                      <span className="absolute left-4 top-3 text-black font-bold">
                         ₹
                       </span>
 
@@ -601,11 +592,11 @@ function AdminProductDetailsClient() {
                         step="0.01"
                         required
                         placeholder="Enter price"
-                        className="w-full bg-black border border-gray-700 focus:border-yellow-400 rounded-xl pl-9 pr-4 py-3 outline-none transition"
+                        className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl pl-9 pr-4 py-3 outline-none transition text-black"
                       />
                     </div>
                   ) : (
-                    <div className="bg-black border border-gray-800 rounded-xl px-4 py-3 text-yellow-400 font-bold text-xl">
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3 text-black font-bold text-xl font-mono">
                       ₹{product.price.toLocaleString("en-IN")}
                     </div>
                   )}
@@ -613,7 +604,7 @@ function AdminProductDetailsClient() {
 
                 {/* Customization Method */}
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
+                  <label className="block text-sm font-semibold mb-2 text-black">
                     Customization Method
                   </label>
 
@@ -626,15 +617,15 @@ function AdminProductDetailsClient() {
                         )
                       }
                       required
-                      className="w-full bg-black border border-gray-700 focus:border-yellow-400 rounded-xl px-4 py-3 outline-none transition"
+                      className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none transition text-black"
                     >
                       <option value="normal">Normal</option>
                       <option value="embroidery">Embroidery</option>
                       <option value="sublimation">Sublimation</option>
                     </select>
                   ) : (
-                    <div className="bg-black border border-gray-800 rounded-xl px-4 py-3">
-                      <span className="inline-block bg-yellow-400/10 text-yellow-400 px-3 py-1.5 rounded-lg text-sm font-semibold capitalize">
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3">
+                      <span className="inline-block bg-[#EFECE4] border border-black/20 text-black px-3 py-1.5 rounded-lg text-sm font-semibold capitalize">
                         {product.customizationMethod}
                       </span>
                     </div>
@@ -643,7 +634,7 @@ function AdminProductDetailsClient() {
 
                 {/* Description */}
                 <div>
-                  <label className="block text-sm font-semibold mb-2">
+                  <label className="block text-sm font-semibold mb-2 text-black">
                     Description
                   </label>
 
@@ -656,15 +647,15 @@ function AdminProductDetailsClient() {
                         maxLength={2000}
                         required
                         placeholder="Product description..."
-                        className="w-full bg-black border border-gray-700 focus:border-yellow-400 rounded-xl px-4 py-3 outline-none resize-none transition"
+                        className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none resize-none transition text-black"
                       />
 
-                      <p className="text-xs text-gray-500 text-right mt-1">
+                      <p className="text-xs text-black/55 text-right mt-1">
                         {description.length}/2000
                       </p>
                     </>
                   ) : (
-                    <div className="bg-black border border-gray-800 rounded-xl px-4 py-4 text-gray-300 whitespace-pre-wrap min-h-32">
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-4 text-black/80 whitespace-pre-wrap min-h-32">
                       {product.description}
                     </div>
                   )}
@@ -672,45 +663,53 @@ function AdminProductDetailsClient() {
               </div>
 
               {/* Product metadata */}
-              <div className="border-t border-gray-800 mt-8 pt-6 space-y-4">
-                <h3 className="font-bold text-sm text-yellow-400">
+              <div className="border-t border-black/10 mt-8 pt-6 space-y-4">
+                <h3 className="font-mono font-bold text-sm uppercase tracking-wider text-black">
                   Product Metadata
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-black rounded-xl p-4 border border-gray-800">
-                    <p className="text-xs text-gray-500 mb-2">Product ID</p>
-                    <p className="text-xs font-mono break-all">{product.id}</p>
+                  <div className="bg-[#FAF9F6] rounded-xl p-4 border border-black/10">
+                    <p className="text-xs text-black/55 mb-2">Product ID</p>
+                    <p className="text-xs font-mono break-all text-black">
+                      {product.id}
+                    </p>
                   </div>
 
-                  <div className="bg-black rounded-xl p-4 border border-gray-800">
-                    <p className="text-xs text-gray-500 mb-2">Currency</p>
-                    <p className="font-semibold">{product.currency || "INR"}</p>
+                  <div className="bg-[#FAF9F6] rounded-xl p-4 border border-black/10">
+                    <p className="text-xs text-black/55 mb-2">Currency</p>
+                    <p className="font-semibold text-black">
+                      {product.currency || "INR"}
+                    </p>
                   </div>
 
-                  <div className="bg-black rounded-xl p-4 border border-gray-800">
-                    <p className="text-xs text-gray-500 mb-2">Created At</p>
-                    <p className="text-sm">{formatDate(product.createdAt)}</p>
+                  <div className="bg-[#FAF9F6] rounded-xl p-4 border border-black/10">
+                    <p className="text-xs text-black/55 mb-2">Created At</p>
+                    <p className="text-sm text-black">
+                      {formatDate(product.createdAt)}
+                    </p>
                   </div>
 
-                  <div className="bg-black rounded-xl p-4 border border-gray-800">
-                    <p className="text-xs text-gray-500 mb-2">Last Updated</p>
-                    <p className="text-sm">{formatDate(product.updatedAt)}</p>
+                  <div className="bg-[#FAF9F6] rounded-xl p-4 border border-black/10">
+                    <p className="text-xs text-black/55 mb-2">Last Updated</p>
+                    <p className="text-sm text-black">
+                      {formatDate(product.updatedAt)}
+                    </p>
                   </div>
                 </div>
               </div>
 
               {/* Edit actions */}
               {editMode && (
-                <div className="border-t border-gray-800 mt-8 pt-6 flex flex-col sm:flex-row gap-3">
+                <div className="border-t border-black/10 mt-8 pt-6 flex flex-col sm:flex-row gap-3">
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex-1 bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed text-black font-black rounded-xl py-4 transition flex justify-center items-center gap-3"
+                    className="flex-1 bg-[#FAF9F6] border-2 border-black hover:bg-black text-black hover:text-[#FAF9F6] disabled:opacity-50 disabled:cursor-not-allowed font-black rounded-xl py-4 transition flex justify-center items-center gap-3 cursor-pointer uppercase tracking-wider"
                   >
                     {saving ? (
                       <>
-                        <span className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                        <span className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                         SAVING CHANGES...
                       </>
                     ) : (
@@ -722,7 +721,7 @@ function AdminProductDetailsClient() {
                     type="button"
                     onClick={handleCancel}
                     disabled={saving}
-                    className="border border-gray-700 hover:border-red-400 hover:text-red-400 px-8 py-4 rounded-xl font-semibold transition disabled:opacity-50"
+                    className="border border-black/25 bg-white text-black hover:border-red-500 hover:text-red-700 px-8 py-4 rounded-xl font-semibold transition disabled:opacity-50 cursor-pointer"
                   >
                     CANCEL
                   </button>
@@ -732,7 +731,7 @@ function AdminProductDetailsClient() {
           </div>
         </form>
 
-        <footer className="text-center text-xs text-gray-600 mt-10 pb-5">
+        <footer className="text-center text-xs text-black/55 mt-10 pb-5 font-mono">
           © {new Date().getFullYear()} STREET 11 STORE. ALL RIGHTS RESERVED.
         </footer>
       </div>

@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --background: #000000;
-  --foreground: #ffffff;
+  --background: #f7f5f0;
+  --foreground: #000000;
+  --surface: #ffffff;
+  --surface-muted: #efece4;
 }
 
 @theme inline {
@@ -10,15 +12,20 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bebas);
 }
 
 html,
 body {
-  background-color: #050505;
-  color: #ffffff;
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #f7f5f0;
+  color: #000000;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
+}
+
+.font-bebas {
+  font-family: var(--font-bebas), sans-serif;
 }
 
 /* Custom Hide Scrollbar */
@@ -30,17 +37,13 @@ body {
   scrollbar-width: none;
 }
 
-/* Custom Neon Yellow Glow */
-.glow-yellow {
-  box-shadow: 0 0 25px rgba(250, 204, 21, 0.35);
+/* Architectural Studio Shadows */
+.shadow-editorial {
+  box-shadow: 0 12px 40px -12px rgba(0, 0, 0, 0.12);
 }
 
-.glow-yellow-lg {
-  box-shadow: 0 0 50px rgba(250, 204, 21, 0.45);
-}
-
-.text-glow-yellow {
-  text-shadow: 0 0 16px rgba(250, 204, 21, 0.6);
+.shadow-editorial-lg {
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.18);
 }
 
 /* Keyframes */
@@ -64,7 +67,8 @@ body {
 }
 
 @keyframes floatSlow {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px) rotate(0deg);
   }
   50% {

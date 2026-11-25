@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -19,7 +18,7 @@ import {
 
 /**
  * -------------------------------------------------------------------------
- * FONT  (Bebas Neue for the sleeve section titles)
+ * FONT  (Bebas Neue for display & sleeve section titles)
  * -------------------------------------------------------------------------
  */
 
@@ -39,13 +38,6 @@ const FULL_COLLECTION_ROUTE = "/collection";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
-
-/**
- * SLEEVE CATEGORIES
- * Images live in /public  ->  public/five-sleeve.jpg, public/full-sleeve.jpg,
- * public/half-sleeve.jpg.  Rename the `image` / `href` values below to match
- * your real file names and routes.
- */
 
 interface SleeveCategory {
   id: string;
@@ -101,7 +93,6 @@ export interface Product {
  * -------------------------------------------------------------------------
  * DEMO PRODUCTS
  * Used only when Firestore has no products or fetching fails.
- * These are not added to the database.
  * -------------------------------------------------------------------------
  */
 
@@ -117,7 +108,7 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
     category: "Pro Matchday Kit",
     customizationMethod: "sublimation",
     description:
-      "Premium breathable polyester matchday jersey with gold accents.",
+      "Premium breathable polyester matchday jersey with crisp signature accents.",
     imageUrl: u("photo-1517466787929-bc90951d0974"),
     images: [u("photo-1517466787929-bc90951d0974")],
     badge: "BESTSELLER",
@@ -126,12 +117,12 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
   },
   {
     id: "demo-2",
-    name: "Street 11 LM10 World Champion Golden Kit",
+    name: "Street 11 LM10 World Champion Edition Kit",
     price: 2199,
     currency: "INR",
     category: "Special Edition",
     customizationMethod: "embroidery",
-    description: "Golden detailing and premium embroidered crest.",
+    description: "Archival detailing and premium embroidered crest.",
     imageUrl: u("photo-1579952363873-27f3bade9f55"),
     images: [u("photo-1579952363873-27f3bade9f55")],
     badge: "WORLD CHAMPION",
@@ -155,7 +146,7 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
   },
   {
     id: "demo-4",
-    name: "Retro Madrid 2002 Galactico Gold Jersey",
+    name: "Retro Madrid 2002 Galactico Edition Jersey",
     price: 2499,
     currency: "INR",
     category: "Retro Vault",
@@ -197,7 +188,7 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
   },
   {
     id: "demo-7",
-    name: "Street 11 Black Gold Pro Tech Windbreaker",
+    name: "Street 11 Pro Tech Windbreaker",
     price: 2799,
     currency: "INR",
     category: "Streetwear",
@@ -239,7 +230,7 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
   },
   {
     id: "demo-10",
-    name: "Street 11 Golden Boot Graphic Tee",
+    name: "Street 11 Championship Graphic Tee",
     price: 1199,
     currency: "INR",
     category: "Streetwear",
@@ -276,7 +267,6 @@ export default function UserHomePage() {
 
   // QUICK VIEW
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-
   const [selectedSize, setSelectedSize] = useState("L");
   const [modalImageIndex, setModalImageIndex] = useState(0);
 
@@ -340,30 +330,22 @@ export default function UserHomePage() {
             return {
               id: d.id,
               name: data.name || "Matchday Football Kit",
-
               price:
                 typeof data.price === "number"
                   ? data.price
                   : parseFloat(data.price) || 999,
-
               currency: data.currency || "INR",
               category: data.category || "Football Kits",
-
               customizationMethod: data.customizationMethod || "normal",
-
               description:
                 data.description ||
                 "High-performance matchday breathable football kit.",
-
               images:
                 imgs.length > 0
                   ? imgs
                   : [data.imageUrl || "/images/placeholder-kit.jpg"],
-
               imageUrl: data.imageUrl || imgs[0] || "",
-
               createdAt: data.createdAt ? String(data.createdAt) : undefined,
-
               badge: "DATABASE DROP",
               rating: 4.9,
               reviewsCount: 88,
@@ -433,7 +415,6 @@ export default function UserHomePage() {
     const current = el.scrollLeft;
 
     setScrollProgress(maxScroll > 0 ? (current / maxScroll) * 100 : 0);
-
     setCanScrollLeft(current > 10);
     setCanScrollRight(current < maxScroll - 10);
   };
@@ -445,26 +426,14 @@ export default function UserHomePage() {
     });
   };
 
-  /**
-   * -----------------------------------------------------------------------
-   * OPEN PRODUCT
-   * -----------------------------------------------------------------------
-   */
-
   const openProduct = (product: Product) => {
     setModalImageIndex(0);
     setSelectedSize("L");
     setSelectedProduct(product);
   };
 
-  /**
-   * -----------------------------------------------------------------------
-   * RENDER
-   * -----------------------------------------------------------------------
-   */
-
   return (
-    <div className="relative min-h-screen bg-[#050505] text-white selection:bg-yellow-400 selection:text-black overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#F7F5F0] text-black selection:bg-black selection:text-[#F7F5F0] overflow-x-hidden">
       <style>{`
         @keyframes s11-marquee {
           from { transform: translateX(0); }
@@ -508,7 +477,6 @@ export default function UserHomePage() {
 
       {/* =========================================================
           PREMIUM ANIMATED PLAYER JERSEY SHOWCASE
-          Five players - Independent of Firestore products
       ========================================================= */}
 
       <PlayerJerseyShowcase />
@@ -519,19 +487,24 @@ export default function UserHomePage() {
 
       <section
         id="latest-drops"
-        className="relative py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full"
+        className="relative py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-yellow-500/20">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-black/15">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-yellow-400/10 border border-yellow-400/30 rounded-full text-yellow-400 text-xs font-mono uppercase tracking-widest mb-3">
-              <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#EFECE4] border border-black/15 rounded-full text-black text-xs font-mono uppercase tracking-widest mb-3">
+              <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
+              <span>
+                {dataSource === "database" ? "Live Vault Drops" : "Latest Vault Drops"}
+              </span>
             </div>
 
-            <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white">
-              New <span className="text-yellow-400">Arrivals</span>
+            <h2
+              className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
+            >
+              New Arrivals
             </h2>
 
-            <p className="text-zinc-400 text-sm sm:text-base mt-2 max-w-xl">
+            <p className="text-black/70 text-sm sm:text-base mt-2 max-w-xl">
               Freshly dropped football kits, custom embroidery pieces, and
               matchday gear. Scroll to explore the freshest releases.
             </p>
@@ -539,11 +512,11 @@ export default function UserHomePage() {
 
           <div className="flex items-center gap-4">
             <div className="hidden sm:block text-right">
-              <span className="text-xs font-mono uppercase tracking-widest text-zinc-500 block">
+              <span className="text-xs font-mono uppercase tracking-widest text-black/55 block">
                 Scroll Progress
               </span>
 
-              <span className="text-sm font-mono text-yellow-400 font-bold">
+              <span className="text-sm font-mono text-black font-bold">
                 {Math.round(scrollProgress)}%
               </span>
             </div>
@@ -559,10 +532,10 @@ export default function UserHomePage() {
                     onClick={() => scrollByAmount(dir)}
                     disabled={!enabled}
                     aria-label={`Scroll ${dir}`}
-                    className={`p-3 rounded-xl border transition-all ${
+                    className={`p-3 rounded-xl border transition-all cursor-pointer ${
                       enabled
-                        ? "bg-zinc-900 border-yellow-500/40 text-yellow-400 hover:bg-yellow-400 hover:text-black shadow-[0_0_15px_rgba(250,204,21,0.2)]"
-                        : "bg-zinc-950 border-zinc-800 text-zinc-600 cursor-not-allowed"
+                        ? "bg-white border-black text-black hover:bg-black hover:text-[#FAF9F6] shadow-xs"
+                        : "bg-[#EFECE4] border-black/10 text-black/30 cursor-not-allowed"
                     }`}
                   >
                     <svg
@@ -590,24 +563,22 @@ export default function UserHomePage() {
         </div>
 
         {/* LOADING SKELETON */}
-
         {loadingProducts ? (
           <div className="flex gap-6 overflow-hidden py-4">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="min-w-[280px] sm:min-w-[340px] rounded-2xl bg-zinc-900/50 border border-zinc-800 p-4 space-y-4 animate-pulse"
+                className="min-w-[280px] sm:min-w-[340px] rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
               >
-                <div className="aspect-[4/5] bg-zinc-800 rounded-xl" />
-                <div className="h-4 bg-zinc-800 rounded w-3/4" />
-                <div className="h-4 bg-zinc-800 rounded w-1/2" />
-                <div className="h-10 bg-zinc-800 rounded-lg" />
+                <div className="aspect-[4/5] bg-[#EFECE4] rounded-xl" />
+                <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
+                <div className="h-4 bg-[#EFECE4] rounded w-1/2" />
+                <div className="h-10 bg-[#EFECE4] rounded-lg" />
               </div>
             ))}
           </div>
         ) : (
           /* PRODUCT CAROUSEL */
-
           <div
             ref={scrollContainerRef}
             onScroll={handleScroll}
@@ -622,12 +593,11 @@ export default function UserHomePage() {
               return (
                 <div
                   key={product.id || index}
-                  className="min-w-[290px] sm:min-w-[340px] max-w-[340px] snap-start rounded-2xl bg-gradient-to-b from-zinc-900/90 to-zinc-950 border border-yellow-500/20 hover:border-yellow-400 transition-all duration-300 p-4 flex flex-col justify-between group shadow-lg hover:shadow-[0_0_30px_rgba(250,204,21,0.2)] transform hover:-translate-y-1.5"
+                  className="min-w-[290px] sm:min-w-[340px] max-w-[340px] snap-start rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-4 flex flex-col justify-between group shadow-sm hover:shadow-editorial transform hover:-translate-y-1.5"
                 >
                   <div>
                     {/* PRODUCT IMAGE */}
-
-                    <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-black mb-4 border border-zinc-800 group-hover:border-yellow-500/40 transition-colors">
+                    <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#EFECE4] mb-4 border border-black/10 group-hover:border-black/30 transition-colors">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={displayImg}
@@ -640,25 +610,24 @@ export default function UserHomePage() {
                       />
 
                       <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                        <span className="px-2.5 py-1 rounded bg-black/80 backdrop-blur-md border border-yellow-400/40 text-yellow-300 font-mono text-[10px] font-bold uppercase tracking-wider">
+                        <span className="px-2.5 py-1 rounded bg-[#FAF9F6]/95 backdrop-blur-md border border-black/20 text-black font-mono text-[10px] font-bold uppercase tracking-wider">
                           #{index + 1} LATEST
                         </span>
 
                         {product.customizationMethod && (
-                          <span className="px-2.5 py-0.5 rounded bg-yellow-400 text-black font-extrabold text-[10px] uppercase tracking-wider">
+                          <span className="px-2.5 py-0.5 rounded bg-white/95 border border-black text-black font-extrabold text-[10px] uppercase tracking-wider">
                             {product.customizationMethod}
                           </span>
                         )}
                       </div>
 
                       {/* QUICK VIEW OVERLAY */}
-
                       <button
                         onClick={() => openProduct(product)}
                         aria-label={`Quick view ${product.name}`}
-                        className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center"
+                        className="absolute inset-0 bg-[#FAF9F6]/45 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
                       >
-                        <span className="px-4 py-2 rounded-lg bg-yellow-400 text-black font-black uppercase text-xs flex items-center gap-2">
+                        <span className="px-4 py-2 rounded-lg bg-[#FAF9F6] border-2 border-black text-black font-black uppercase text-xs flex items-center gap-2 shadow-md">
                           <svg
                             className="w-4 h-4"
                             fill="none"
@@ -683,36 +652,36 @@ export default function UserHomePage() {
                     </div>
 
                     {/* PRODUCT DETAILS */}
-
-                    <p className="text-[11px] font-mono uppercase tracking-widest text-zinc-400 mb-1">
+                    <p className="text-[11px] font-mono uppercase tracking-widest text-black/60 mb-1">
                       {product.category || "Football Kit"}
                     </p>
 
-                    <h3 className="text-base font-bold text-white uppercase line-clamp-1 group-hover:text-yellow-400 transition-colors">
+                    <h3
+                      className={`${bebas.className} text-xl tracking-wide text-black uppercase line-clamp-1`}
+                    >
                       {product.name}
                     </h3>
 
-                    <p className="text-xs text-zinc-400 line-clamp-2 mt-1 leading-relaxed">
+                    <p className="text-xs text-black/70 line-clamp-2 mt-1 leading-relaxed">
                       {product.description}
                     </p>
                   </div>
 
                   {/* PRICE AND BUY */}
-
-                  <div className="pt-4 mt-3 border-t border-zinc-800 flex items-center justify-between">
+                  <div className="pt-4 mt-3 border-t border-black/10 flex items-center justify-between">
                     <div>
-                      <span className="text-xs text-zinc-400 line-through mr-2 font-mono">
+                      <span className="text-xs text-black/45 line-through mr-2 font-mono">
                         ₹{Math.round(product.price * 1.3).toLocaleString("en-IN")}
                       </span>
 
-                      <span className="text-xl font-black text-yellow-400 font-mono">
+                      <span className="text-xl font-black text-black font-mono">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
                     </div>
 
                     <button
                       onClick={() => openProduct(product)}
-                      className="px-3.5 py-2 rounded-lg bg-yellow-400/10 border border-yellow-400/40 text-yellow-300 hover:bg-yellow-400 hover:text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5"
+                      className="px-3.5 py-2 rounded-lg bg-[#FAF9F6] border border-black text-black hover:bg-black hover:text-[#FAF9F6] font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>Buy Now</span>
                       <ArrowIcon className="w-3.5 h-3.5" />
@@ -723,30 +692,25 @@ export default function UserHomePage() {
             })}
           </div>
         )}
-
-        
-
       </section>
 
       {/* =========================================================
           SHOP BY SLEEVE
-          Full-bleed image tiles. Title is centred, white, Bebas Neue.
-          Mobile: stacked full-width tiles (like the reference).
-          Desktop (md+): three tiles side by side.
+          Full-bleed image tiles. Title is centred, black, Bebas Neue.
       ========================================================= */}
 
       <section
         id="shop-by-sleeve"
         aria-label="Shop by sleeve"
-        className="w-full border-t border-yellow-500/20"
+        className="w-full border-y border-black/15"
       >
-        <div className="grid grid-cols-1 md:grid-cols-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-black/15">
           {SLEEVE_CATEGORIES.map((cat, i) => (
             <Link
               key={cat.id}
               href={cat.href}
               aria-label={`Shop ${cat.title}`}
-              className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-yellow-400"
+              className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-black"
             >
               <Image
                 src={cat.image}
@@ -757,82 +721,82 @@ export default function UserHomePage() {
                 className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
 
-              {/* subtle dark overlay so the white title stays readable */}
-              <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors duration-300" />
+              {/* Subtle off-white light veil so black Bebas Neue title stays crisp */}
+              <div className="absolute inset-0 bg-[#F7F5F0]/30 group-hover:bg-[#F7F5F0]/45 transition-colors duration-300" />
 
-              {/* CENTRED TITLE */}
+              {/* CENTRED BLACK BEBAS NEUE TITLE */}
               <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
-                <h2
-                  className={`${bebas.className} text-white uppercase text-center leading-none tracking-wide whitespace-nowrap text-[clamp(3rem,13vw,4.5rem)] sm:text-7xl md:text-5xl lg:text-6xl xl:text-7xl drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105`}
-                >
-                  {cat.title}
-                </h2>
+                <div className="bg-[#FAF9F6]/85 backdrop-blur-md border border-black/20 px-6 py-3 rounded-lg shadow-sm transition-transform duration-300 group-hover:scale-105">
+                  <h2
+                    className={`${bebas.className} text-black uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl`}
+                  >
+                    {cat.title}
+                  </h2>
+                </div>
               </div>
             </Link>
           ))}
         </div>
       </section>
-      <section>
 
-            
-        <div className="mt-16 pt-12 border-t border-yellow-500/20">
-          <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-zinc-950 via-zinc-900 to-black border-2 border-yellow-500/40 p-8 sm:p-12 text-center shadow-[0_0_50px_rgba(250,204,21,0.2)]">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-48 bg-yellow-400/10 blur-[100px] rounded-full pointer-events-none" />
+      {/* =========================================================
+          FULL COLLECTION CALLOUT BANNER
+      ========================================================= */}
 
-            <div className="relative z-10 max-w-3xl mx-auto space-y-6">
-              <span className="px-4 py-1.5 rounded-full bg-yellow-400/10 border border-yellow-400/30 text-yellow-400 font-mono text-xs uppercase tracking-widest inline-block">
-                ⚡ COMPLETE FOOTBALL ARSENAL ⚡
+      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="relative rounded-3xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 p-8 sm:p-12 text-center shadow-editorial">
+          <div className="relative z-10 max-w-3xl mx-auto space-y-6">
+            <span className="px-4 py-1.5 rounded-full bg-white border border-black/20 text-black font-mono text-xs uppercase tracking-widest inline-block">
+              Complete Football Arsenal
+            </span>
+
+            <h3
+              className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
+            >
+              LOOKING FOR MORE?
+              <span className="block mt-1">
+                EXPLORE THE FULL VAULT COLLECTION
               </span>
+            </h3>
 
-              <h3 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white leading-tight">
-                LOOKING FOR MORE?
-                <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 via-amber-300 to-yellow-500">
-                  EXPLORE THE FULL VAULT COLLECTION
-                </span>
-              </h3>
+            <p className="text-black/75 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
+              Authentic retro classics, player edition kits, training hoodies,
+              and bespoke custom jerseys. Choose your colors, numbers, and
+              customization method.
+            </p>
 
-              <p className="text-zinc-300 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-                Authentic retro classics, player edition kits, training
-                hoodies, and bespoke custom jerseys. Choose your colors,
-                numbers, and customization method.
-              </p>
+            <div className="pt-2">
+              <Link
+                href={FULL_COLLECTION_ROUTE}
+                className={`${bebas.className} inline-flex items-center gap-3 px-10 py-4 rounded-2xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] text-2xl sm:text-3xl uppercase tracking-wider shadow-sm hover:scale-105 active:scale-95 transition-all transform hover:-translate-y-0.5`}
+              >
+                <span>VIEW FULL COLLECTION</span>
+                <ArrowIcon className="w-6 h-6" />
+              </Link>
+            </div>
 
-              <div className="pt-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-4 text-xs font-mono text-black/70">
+              <span className="text-black/60">Popular Categories:</span>
+
+              {[
+                "Retro Kits",
+                "2026/27 Drops",
+                "Fan Edition",
+                "Player Issue",
+                "Tracksuits",
+                "Accessories",
+              ].map((cat) => (
                 <Link
+                  key={cat}
                   href={FULL_COLLECTION_ROUTE}
-                  className="inline-flex items-center gap-3 px-10 py-5 rounded-2xl bg-gradient-to-r from-yellow-400 via-yellow-300 to-yellow-500 text-black font-black text-lg sm:text-xl uppercase tracking-wider shadow-[0_0_40px_rgba(250,204,21,0.5)] hover:scale-105 active:scale-95 transition-all transform hover:-translate-y-1"
+                  className="px-3 py-1 rounded-full bg-white border border-black/15 text-black hover:bg-black hover:text-[#FAF9F6] hover:border-black transition-colors"
                 >
-                  <span>VIEW FULL COLLECTION</span>
-                  <ArrowIcon className="w-6 h-6" />
+                  {cat}
                 </Link>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-4 text-xs font-mono text-zinc-400">
-                <span className="text-zinc-500">Popular Categories:</span>
-
-                {[
-                  "Retro Kits",
-                  "2026/27 Drops",
-                  "Fan Edition",
-                  "Player Issue",
-                  "Tracksuits",
-                  "Accessories",
-                ].map((cat) => (
-                  <Link
-                    key={cat}
-                    href={FULL_COLLECTION_ROUTE}
-                    className="px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 hover:border-yellow-400/50 hover:text-yellow-400 transition-colors"
-                  >
-                    {cat}
-                  </Link>
-                ))}
-              </div>
+              ))}
             </div>
           </div>
         </div>
-
-
       </section>
 
       {/* =========================================================
@@ -841,55 +805,60 @@ export default function UserHomePage() {
 
       <section
         id="features"
-        className="relative py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-yellow-500/20"
+        className="relative py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-black/15"
       >
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <span className="text-xs font-mono text-yellow-400 uppercase tracking-widest block mb-2">
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          <span className="text-xs font-mono text-black/65 uppercase tracking-widest block mb-2">
             Engineered For Champions
           </span>
 
-          <h2 className="text-3xl sm:text-4xl font-black uppercase text-white tracking-tight">
-            WHY BALLERS CHOOSE{" "}
-            <span className="text-yellow-400">STREET 11</span>
+          <h2
+            className={`${bebas.className} text-4xl sm:text-5xl uppercase text-black tracking-wide leading-none`}
+          >
+            WHY BALLERS CHOOSE STREET 11
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
             {
-              icon: "⚽",
+              icon: "01",
               title: "100% Matchday Dri-Fit",
               desc: "Engineered with breathable aerodynamic microfiber fabric designed to keep you cool under peak pressure.",
             },
             {
-              icon: "🪡",
+              icon: "02",
               title: "Pro Embroidery & Print",
               desc: "Authentic club badges stitched with high-density embroidery and fade-proof sublimation.",
             },
             {
-              icon: "⚡",
+              icon: "03",
               title: "Express Dispatched",
               desc: "Orders processed and shipped within 24-48 hours with live tracking delivered right to your WhatsApp.",
             },
             {
-              icon: "🛡️",
+              icon: "04",
               title: "Hassle-Free Exchanges",
               desc: "Wrong size? We offer rapid seamless size exchanges so your matchday kit fits with absolute perfection.",
             },
           ].map((f) => (
             <div
               key={f.title}
-              className="p-6 rounded-2xl bg-zinc-900/40 border border-yellow-500/20 hover:border-yellow-400 transition-all group hover:bg-zinc-900/80 hover:shadow-[0_0_25px_rgba(250,204,21,0.15)]"
+              className="p-6 rounded-2xl bg-white border border-black/10 hover:border-black transition-all group hover:shadow-editorial"
             >
-              <div className="text-3xl mb-4 group-hover:scale-125 transition-transform inline-block">
+              <div
+                className={`${bebas.className} text-3xl text-black/40 group-hover:text-black mb-3 transition-colors`}
+              >
                 {f.icon}
               </div>
 
-              <h4 className="text-lg font-bold uppercase text-white mb-2 group-hover:text-yellow-400 transition-colors">
+              <h4
+                className={`${bebas.className} text-2xl uppercase text-black tracking-wide mb-2`}
+              >
                 {f.title}
               </h4>
 
-              <p className="text-xs text-zinc-400 leading-relaxed">{f.desc}</p>
+              <p className="text-xs text-black/70 leading-relaxed">{f.desc}</p>
             </div>
           ))}
         </div>
@@ -907,13 +876,13 @@ export default function UserHomePage() {
           onClick={(e) =>
             e.target === e.currentTarget && setSelectedProduct(null)
           }
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-md animate-fadeIn"
         >
-          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-zinc-950 border-2 border-yellow-400 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(250,204,21,0.3)]">
+          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[#FAF9F6] border-2 border-black rounded-3xl p-6 sm:p-8 shadow-editorial-lg text-black">
             <button
               onClick={() => setSelectedProduct(null)}
               aria-label="Close"
-              className="absolute top-5 right-5 z-10 p-2 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-400 hover:text-white hover:border-yellow-400 transition-colors"
+              className="absolute top-5 right-5 z-10 p-2 rounded-full bg-white border border-black/20 text-black hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
             >
               <svg
                 className="w-5 h-5"
@@ -932,9 +901,8 @@ export default function UserHomePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
               {/* MODAL IMAGE */}
-
               <div>
-                <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-yellow-500/30">
+                <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-[#EFECE4] border border-black/15">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={
@@ -956,10 +924,10 @@ export default function UserHomePage() {
                           key={idx}
                           onClick={() => setModalImageIndex(idx)}
                           aria-label={`View image ${idx + 1}`}
-                          className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all ${
+                          className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                             modalImageIndex === idx
-                              ? "border-yellow-400 scale-105"
-                              : "border-zinc-800 opacity-60"
+                              ? "border-black scale-105"
+                              : "border-black/15 opacity-60"
                           }`}
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -975,55 +943,55 @@ export default function UserHomePage() {
               </div>
 
               {/* MODAL DETAILS */}
-
               <div className="space-y-4">
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-yellow-400 px-2 py-0.5 rounded bg-yellow-400/10 border border-yellow-400/30">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-black px-2.5 py-0.5 rounded bg-[#EFECE4] border border-black/20">
                     {selectedProduct.category || "Pro Football Kit"}
                   </span>
 
-                  <h3 className="text-xl sm:text-2xl font-black uppercase text-white mt-2 leading-tight">
+                  <h3
+                    className={`${bebas.className} text-2xl sm:text-3xl uppercase text-black mt-2 leading-tight tracking-wide`}
+                  >
                     {selectedProduct.name}
                   </h3>
                 </div>
 
                 <div className="flex items-baseline gap-3 flex-wrap">
-                  <span className="text-2xl font-black text-yellow-400 font-mono">
+                  <span className="text-2xl font-black text-black font-mono">
                     ₹{selectedProduct.price.toLocaleString("en-IN")}
                   </span>
 
-                  <span className="text-sm text-zinc-500 line-through font-mono">
+                  <span className="text-sm text-black/45 line-through font-mono">
                     ₹
                     {Math.round(selectedProduct.price * 1.35).toLocaleString(
                       "en-IN"
                     )}
                   </span>
 
-                  <span className="text-xs font-mono text-emerald-400 font-bold">
-                    (SAVE 25%)
+                  <span className="text-xs font-mono text-black font-bold bg-[#EFECE4] px-2 py-0.5 rounded border border-black/15">
+                    SAVE 25%
                   </span>
                 </div>
 
-                <p className="text-xs text-zinc-300 leading-relaxed">
+                <p className="text-xs text-black/75 leading-relaxed">
                   {selectedProduct.description}
                 </p>
 
                 {selectedProduct.customizationMethod && (
-                  <div className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs">
-                    <span className="text-zinc-400 block font-mono">
+                  <div className="p-3 rounded-xl bg-[#EFECE4] border border-black/15 text-xs">
+                    <span className="text-black/60 block font-mono">
                       Customization Method:
                     </span>
 
-                    <span className="text-yellow-400 font-bold uppercase">
+                    <span className="text-black font-bold uppercase">
                       {selectedProduct.customizationMethod} Craftsmanship
                     </span>
                   </div>
                 )}
 
                 {/* SIZE SELECTION */}
-
                 <div>
-                  <span className="text-xs font-mono uppercase tracking-widest text-zinc-400 block mb-2">
+                  <span className="text-xs font-mono uppercase tracking-widest text-black/65 block mb-2">
                     Select Matchday Size:
                   </span>
 
@@ -1033,10 +1001,10 @@ export default function UserHomePage() {
                         key={size}
                         onClick={() => setSelectedSize(size)}
                         aria-pressed={selectedSize === size}
-                        className={`w-10 h-10 rounded-lg font-bold font-mono text-xs uppercase border transition-all ${
+                        className={`w-10 h-10 rounded-lg font-bold font-mono text-xs uppercase border transition-all cursor-pointer ${
                           selectedSize === size
-                            ? "bg-yellow-400 text-black border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.4)]"
-                            : "bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-yellow-500/40"
+                            ? "bg-black text-[#FAF9F6] border-black shadow-sm"
+                            : "bg-white text-black border-black/20 hover:border-black"
                         }`}
                       >
                         {size}
@@ -1046,20 +1014,18 @@ export default function UserHomePage() {
                 </div>
 
                 {/* ORDER */}
-
                 <div className="space-y-2 pt-2">
                   <Link
                     href={FULL_COLLECTION_ROUTE}
-                    className="w-full py-3.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-black uppercase text-sm tracking-wider flex items-center justify-center gap-2 shadow-[0_0_25px_rgba(250,204,21,0.3)] transition-all"
+                    className="w-full py-3.5 rounded-xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] font-black uppercase text-sm tracking-wider flex items-center justify-center gap-2 transition-all"
                   >
                     <span>Proceed To Order (Size {selectedSize})</span>
-
                     <ArrowIcon />
                   </Link>
 
                   <button
                     onClick={() => setSelectedProduct(null)}
-                    className="w-full py-2.5 rounded-xl border border-zinc-800 text-zinc-400 hover:text-white text-xs uppercase tracking-wider font-mono transition-colors"
+                    className="w-full py-2.5 rounded-xl border border-black/15 text-black/70 hover:text-black hover:border-black text-xs uppercase tracking-wider font-mono transition-colors cursor-pointer"
                   >
                     Close Preview
                   </button>

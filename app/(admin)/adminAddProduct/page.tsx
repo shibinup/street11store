@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -51,16 +50,12 @@ export default function AddProductPage() {
   // Clean up preview URLs
   useEffect(() => {
     return () => {
-      images.forEach((image) =>
-        URL.revokeObjectURL(image.preview)
-      );
+      images.forEach((image) => URL.revokeObjectURL(image.preview));
     };
   }, [images]);
 
   // Handle image selection
-  const handleImageChange = (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || []);
 
     setError("");
@@ -73,8 +68,7 @@ export default function AddProductPage() {
     }
 
     const invalidFile = selectedFiles.find(
-      (file) =>
-        !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+      (file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type)
     );
 
     if (invalidFile) {
@@ -112,9 +106,7 @@ export default function AddProductPage() {
   };
 
   // Submit product
-  const handleSubmit = async (
-    e: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     setError("");
@@ -137,15 +129,15 @@ export default function AddProductPage() {
     }
 
     if (
-      !["normal", "embroidery", "sublimation"].includes(
-        customizationMethod
-      )
+      !["normal", "embroidery", "sublimation"].includes(customizationMethod)
     ) {
       setError("Please select a valid customization method.");
       return;
     }
 
-    if (!["full-sleeve", "half-sleeve", "five-sleeve"].includes(sleeveVariant)) {
+    if (
+      !["full-sleeve", "half-sleeve", "five-sleeve"].includes(sleeveVariant)
+    ) {
       setError("Please select a valid sleeve variant.");
       return;
     }
@@ -172,8 +164,6 @@ export default function AddProductPage() {
       formData.append("name", name.trim());
       formData.append("price", String(numericPrice));
       formData.append("description", description.trim());
-
-      // Customization method
       formData.append("customizationMethod", customizationMethod);
       formData.append("sleeveVariant", sleeveVariant);
 
@@ -209,11 +199,7 @@ export default function AddProductPage() {
         fileInputRef.current.value = "";
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong."
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -224,21 +210,20 @@ export default function AddProductPage() {
   }
 
   return (
-    <main className="min-h-screen bg-black text-white px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#F7F5F0] text-black px-4 py-8 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
-
         {/* Header */}
-        <header className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <header className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-black/15 pb-6">
           <div>
-            <p className="text-yellow-400 text-xs font-bold tracking-[0.3em] uppercase mb-2">
+            <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em] uppercase mb-2">
               STREET 11 STORE
             </p>
 
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-              Add New <span className="text-yellow-400">Product</span>
+            <h1 className="font-bebas text-4xl sm:text-5xl tracking-wide uppercase text-black leading-none">
+              Add New Product
             </h1>
 
-            <p className="text-gray-400 text-sm mt-2">
+            <p className="text-black/65 text-sm mt-2">
               Add product details and upload product images.
             </p>
           </div>
@@ -246,7 +231,7 @@ export default function AddProductPage() {
           <button
             type="button"
             onClick={() => router.push("/admin")}
-            className="border border-gray-700 hover:border-yellow-400 px-5 py-2.5 rounded-xl text-sm font-semibold transition"
+            className="border border-black/20 bg-white hover:border-black hover:bg-[#EFECE4] text-black px-5 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer"
           >
             Back to Dashboard
           </button>
@@ -255,32 +240,31 @@ export default function AddProductPage() {
         {/* Form */}
         <form
           onSubmit={handleSubmit}
-          className="bg-[#111111] border border-[#292929] rounded-2xl p-5 sm:p-8 shadow-2xl space-y-7"
+          className="bg-white border border-black/15 rounded-2xl p-5 sm:p-8 shadow-editorial space-y-7"
         >
-
           {/* Notifications */}
           {error && (
-            <div className="bg-red-500/10 border border-red-500/30 text-red-400 rounded-xl p-4 text-sm">
+            <div className="bg-red-50 border border-red-300 text-red-700 rounded-xl p-4 text-sm">
               {error}
             </div>
           )}
 
           {success && (
-            <div className="bg-green-500/10 border border-green-500/30 text-green-400 rounded-xl p-4 text-sm">
+            <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-xl p-4 text-sm">
               {success}
             </div>
           )}
 
           {/* Product Information */}
           <section className="space-y-5">
-            <h2 className="text-lg font-bold border-b border-gray-800 pb-3">
+            <h2 className="font-bebas text-2xl tracking-wide uppercase border-b border-black/10 pb-3 text-black">
               Product Information
             </h2>
 
             {/* Name */}
             <div>
-              <label className="block text-sm font-semibold mb-2">
-                Product Name <span className="text-yellow-400">*</span>
+              <label className="block text-sm font-semibold mb-2 text-black">
+                Product Name <span className="text-black">*</span>
               </label>
 
               <input
@@ -290,18 +274,18 @@ export default function AddProductPage() {
                 placeholder="Enter product name"
                 maxLength={100}
                 required
-                className="w-full bg-black border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-yellow-400 transition placeholder:text-gray-600"
+                className="w-full bg-[#FAF9F6] border border-black/20 rounded-xl px-4 py-3 outline-none focus:border-black transition text-black placeholder:text-black/40"
               />
             </div>
 
             {/* Price */}
             <div>
-              <label className="block text-sm font-semibold mb-2">
-                Price (INR) <span className="text-yellow-400">*</span>
+              <label className="block text-sm font-semibold mb-2 text-black">
+                Price (INR) <span className="text-black">*</span>
               </label>
 
               <div className="relative">
-                <span className="absolute left-4 top-3 text-yellow-400 font-bold">
+                <span className="absolute left-4 top-3 text-black font-bold">
                   ₹
                 </span>
 
@@ -313,89 +297,44 @@ export default function AddProductPage() {
                   min="0.01"
                   step="0.01"
                   required
-                  className="w-full bg-black border border-gray-700 rounded-xl pl-9 pr-4 py-3 outline-none focus:border-yellow-400 transition placeholder:text-gray-600"
+                  className="w-full bg-[#FAF9F6] border border-black/20 rounded-xl pl-9 pr-4 py-3 outline-none focus:border-black transition text-black placeholder:text-black/40"
                 />
               </div>
             </div>
 
             {/* Customization Method */}
-           <div className="w-full">
-  <label
-    htmlFor="customization-method"
-    className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-gray-200"
-  >
-    Customization Method <span className="text-yellow-400">*</span>
-  </label>
-
-  <div className="relative">
-    <select
-      id="customization-method"
-      value={customizationMethod}
-      onChange={(e) =>
-        setCustomizationMethod(e.target.value as CustomizationMethod)
-      }
-      required
-      className="w-full appearance-none bg-black text-white text-sm sm:text-base border border-gray-700 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 transition duration-200 cursor-pointer"
-    >
-      <option value="normal" className="bg-black text-white">
-        Normal
-      </option>
-      <option value="embroidery" className="bg-black text-white">
-        Embroidery
-      </option>
-      <option value="sublimation" className="bg-black text-white">
-        Sublimation
-      </option>
-    </select>
-
-    {/* Custom responsive dropdown arrow */}
-    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-gray-400">
-      <svg
-        className="h-4 w-4 sm:h-5 sm:w-5"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M19 9l-7 7-7-7"
-        />
-      </svg>
-    </div>
-  </div>
-
-  <p className="text-[11px] sm:text-xs text-gray-400 mt-1.5 sm:mt-2 leading-relaxed">
-    Select the customization method available for this product.
-  </p>
-</div>
-
-            {/* Sleeve Variant */}
             <div className="w-full">
               <label
-                htmlFor="sleeve-variant"
-                className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-gray-200"
+                htmlFor="customization-method"
+                className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-black"
               >
-                Sleeve Variant <span className="text-yellow-400">*</span>
+                Customization Method <span className="text-black">*</span>
               </label>
 
               <div className="relative">
                 <select
-                  id="sleeve-variant"
-                  value={sleeveVariant}
+                  id="customization-method"
+                  value={customizationMethod}
                   onChange={(e) =>
-                    setSleeveVariant(e.target.value as SleeveVariant)
+                    setCustomizationMethod(
+                      e.target.value as CustomizationMethod
+                    )
                   }
                   required
-                  className="w-full appearance-none bg-black text-white text-sm sm:text-base border border-gray-700 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 transition duration-200 cursor-pointer"
+                  className="w-full appearance-none bg-[#FAF9F6] text-black text-sm sm:text-base border border-black/20 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-black focus:ring-1 focus:ring-black transition duration-200 cursor-pointer"
                 >
-                  <option value="full-sleeve" className="bg-black text-white">Full Sleeve</option>
-                  <option value="half-sleeve" className="bg-black text-white">Half Sleeve</option>
-                  <option value="five-sleeve" className="bg-black text-white">Five Sleeve</option>
+                  <option value="normal" className="bg-white text-black">
+                    Normal
+                  </option>
+                  <option value="embroidery" className="bg-white text-black">
+                    Embroidery
+                  </option>
+                  <option value="sublimation" className="bg-white text-black">
+                    Sublimation
+                  </option>
                 </select>
 
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-gray-400">
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-black/60">
                   <svg
                     className="h-4 w-4 sm:h-5 sm:w-5"
                     fill="none"
@@ -412,15 +351,67 @@ export default function AddProductPage() {
                 </div>
               </div>
 
-              <p className="text-[11px] sm:text-xs text-gray-400 mt-1.5 sm:mt-2 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-black/60 mt-1.5 sm:mt-2 leading-relaxed">
+                Select the customization method available for this product.
+              </p>
+            </div>
+
+            {/* Sleeve Variant */}
+            <div className="w-full">
+              <label
+                htmlFor="sleeve-variant"
+                className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-black"
+              >
+                Sleeve Variant <span className="text-black">*</span>
+              </label>
+
+              <div className="relative">
+                <select
+                  id="sleeve-variant"
+                  value={sleeveVariant}
+                  onChange={(e) =>
+                    setSleeveVariant(e.target.value as SleeveVariant)
+                  }
+                  required
+                  className="w-full appearance-none bg-[#FAF9F6] text-black text-sm sm:text-base border border-black/20 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-black focus:ring-1 focus:ring-black transition duration-200 cursor-pointer"
+                >
+                  <option value="full-sleeve" className="bg-white text-black">
+                    Full Sleeve
+                  </option>
+                  <option value="half-sleeve" className="bg-white text-black">
+                    Half Sleeve
+                  </option>
+                  <option value="five-sleeve" className="bg-white text-black">
+                    Five Sleeve
+                  </option>
+                </select>
+
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-black/60">
+                  <svg
+                    className="h-4 w-4 sm:h-5 sm:w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-black/60 mt-1.5 sm:mt-2 leading-relaxed">
                 Select the sleeve style available for this product.
               </p>
             </div>
 
             {/* Description */}
             <div>
-              <label className="block text-sm font-semibold mb-2">
-                Description <span className="text-yellow-400">*</span>
+              <label className="block text-sm font-semibold mb-2 text-black">
+                Description <span className="text-black">*</span>
               </label>
 
               <textarea
@@ -430,10 +421,10 @@ export default function AddProductPage() {
                 rows={5}
                 maxLength={2000}
                 required
-                className="w-full bg-black border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-yellow-400 transition resize-none placeholder:text-gray-600"
+                className="w-full bg-[#FAF9F6] border border-black/20 rounded-xl px-4 py-3 outline-none focus:border-black transition resize-none text-black placeholder:text-black/40"
               />
 
-              <p className="text-xs text-gray-500 text-right mt-1">
+              <p className="text-xs text-black/55 text-right mt-1">
                 {description.length}/2000
               </p>
             </div>
@@ -441,12 +432,12 @@ export default function AddProductPage() {
 
           {/* Image Upload */}
           <section className="space-y-5">
-            <div className="flex justify-between items-center border-b border-gray-800 pb-3">
-              <h2 className="text-lg font-bold">
+            <div className="flex justify-between items-center border-b border-black/10 pb-3">
+              <h2 className="font-bebas text-2xl tracking-wide uppercase text-black">
                 Product Images
               </h2>
 
-              <span className="text-xs text-yellow-400 font-semibold">
+              <span className="text-xs text-black font-mono font-semibold">
                 Required: 1–3 images
               </span>
             </div>
@@ -465,22 +456,22 @@ export default function AddProductPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full min-h-44 border-2 border-dashed border-gray-700 hover:border-yellow-400 rounded-2xl flex flex-col items-center justify-center gap-3 transition bg-black/50"
+                className="w-full min-h-44 border-2 border-dashed border-black/25 hover:border-black rounded-2xl flex flex-col items-center justify-center gap-3 transition bg-[#FAF9F6] cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-full bg-yellow-400/10 flex items-center justify-center text-yellow-400 text-2xl">
+                <div className="w-12 h-12 rounded-full bg-[#EFECE4] border border-black/15 flex items-center justify-center text-black text-2xl">
                   +
                 </div>
 
                 <div className="text-center">
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-black">
                     Click to upload images
                   </p>
 
-                  <p className="text-xs text-gray-500 mt-2">
+                  <p className="text-xs text-black/55 mt-2">
                     PNG, JPG, WEBP • Maximum 5MB per image
                   </p>
 
-                  <p className="text-xs text-yellow-400 mt-2">
+                  <p className="text-xs text-black font-mono mt-2">
                     {images.length}/3 images selected
                   </p>
                 </div>
@@ -493,15 +484,16 @@ export default function AddProductPage() {
                 {images.map((image, index) => (
                   <div
                     key={image.preview}
-                    className="relative group rounded-xl overflow-hidden border border-gray-700 aspect-square"
+                    className="relative group rounded-xl overflow-hidden border border-black/20 aspect-square bg-[#EFECE4]"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={image.preview}
                       alt={`Product preview ${index + 1}`}
                       className="w-full h-full object-cover"
                     />
 
-                    <div className="absolute top-2 left-2 bg-black/80 text-yellow-400 text-xs px-2 py-1 rounded-md">
+                    <div className="absolute top-2 left-2 bg-[#FAF9F6]/90 border border-black/20 text-black text-xs px-2 py-1 rounded-md font-mono font-bold">
                       Image {index + 1}
                     </div>
 
@@ -509,7 +501,7 @@ export default function AddProductPage() {
                       type="button"
                       onClick={() => removeImage(index)}
                       aria-label={`Remove image ${index + 1}`}
-                      className="absolute top-2 right-2 bg-red-600 hover:bg-red-700 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold"
+                      className="absolute top-2 right-2 bg-red-600 hover:bg-red-700 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold cursor-pointer"
                     >
                       ×
                     </button>
@@ -518,21 +510,21 @@ export default function AddProductPage() {
               </div>
             )}
 
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-black/55">
               At least one image is required. You can select up to three images.
             </p>
           </section>
 
           {/* Submit */}
-          <div className="pt-4 border-t border-gray-800">
+          <div className="pt-4 border-t border-black/10">
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-yellow-400 hover:bg-yellow-300 disabled:opacity-50 disabled:cursor-not-allowed text-black font-black rounded-xl py-4 transition flex items-center justify-center gap-3"
+              className="w-full bg-[#FAF9F6] border-2 border-black hover:bg-black text-black hover:text-[#FAF9F6] disabled:opacity-50 disabled:cursor-not-allowed font-black rounded-xl py-4 transition flex items-center justify-center gap-3 cursor-pointer uppercase tracking-wider"
             >
               {loading ? (
                 <>
-                  <span className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                  <span className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin" />
                   Uploading Product...
                 </>
               ) : (
@@ -542,11 +534,10 @@ export default function AddProductPage() {
           </div>
         </form>
 
-        <footer className="text-center text-xs text-gray-600 mt-8">
+        <footer className="text-center text-xs text-black/55 mt-8 font-mono">
           © {new Date().getFullYear()} STREET 11 STORE. ALL RIGHTS RESERVED.
         </footer>
       </div>
     </main>
   );
 }
-
