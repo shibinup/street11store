@@ -36,7 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     id: 4,
     label: "About Us",
-    href: "/about-us",
+    href: "/contact-us",
     subtitle: "Our Heritage, Bespoke Craft & Baller Manifesto",
   },
   {
