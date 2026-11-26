@@ -132,7 +132,7 @@ export default function UserNavbar() {
             {[
               { label: "Home", href: "/" },
               { label: "Shop", href: "/shop" },
-              { label: "About", href: "/about-us" },
+              { label: "Contact us", href: "/contact-us" },
               { label: "Tracking", href: "/tracking" },
               { label: "Returns", href: "/returns" },
             ].map((item) => {
@@ -158,39 +158,42 @@ export default function UserNavbar() {
           </nav>
 
           {/* HEADER ACTIONS */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* CART */}
-            <Link
-              href="/cart"
-              className="px-3 py-2.5 rounded-lg border border-black/15 bg-white text-black hover:border-black hover:bg-[#EFECE4] transition-all flex items-center gap-2 group relative shadow-xs"
-              aria-label="View shopping cart"
-            >
-              <CartIcon className="w-5 h-5 text-black group-hover:scale-110 transition-transform" />
-              <span className="hidden sm:inline text-xs font-mono font-bold uppercase tracking-wider text-black">
-                Cart
-              </span>
-              <span className="w-2 h-2 rounded-full bg-black" />
-            </Link>
-
-            {/* HAMBURGER */}
-            <button
-              type="button"
-              onClick={() => setIsOpen(!isOpen)}
-              className="group flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-black bg-white hover:bg-black text-black hover:text-[#FAF9F6] transition-all duration-300 shadow-xs cursor-pointer"
-              aria-expanded={isOpen}
-              aria-label="Toggle navigation menu"
-            >
-              <div className="flex flex-col justify-center items-center gap-1.5 w-6 h-5">
-                <span className="w-6 h-[2px] bg-current rounded-full" />
-                <span className="w-4 h-[2px] bg-current rounded-full group-hover:w-6 transition-all" />
-                <span className="w-6 h-[2px] bg-current rounded-full" />
-              </div>
-
-              <span className="text-xs font-mono font-black uppercase tracking-widest hidden sm:inline">
-                Menu
-              </span>
-            </button>
+        {/* HEADER ACTIONS */}
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        {/* HAMBURGER */}
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="group flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border border-black bg-white hover:bg-black text-black hover:text-[#FAF9F6] transition-all duration-300 shadow-xs cursor-pointer"
+          aria-expanded={isOpen}
+          aria-label="Toggle navigation menu"
+        >
+          <div className="flex flex-col justify-center items-center gap-1.5 w-6 h-5">
+            <span className="w-6 h-[2px] bg-current rounded-full" />
+            <span className="w-4 h-[2px] bg-current rounded-full group-hover:w-6 transition-all" />
+            <span className="w-6 h-[2px] bg-current rounded-full" />
           </div>
+
+          <span className="text-xs font-mono font-black uppercase tracking-widest hidden sm:inline">
+            Menu
+          </span>
+        </button>
+
+        {/* CART */}
+        <Link
+          href="/cart"
+          className="px-3 py-2.5 rounded-lg border border-black/15 bg-white text-black hover:border-black hover:bg-[#EFECE4] transition-all flex items-center gap-2 group relative shadow-xs"
+          aria-label="View shopping cart"
+        >
+          <CartIcon className="w-5 h-5 text-black group-hover:scale-110 transition-transform" />
+
+          <span className="hidden sm:inline text-xs font-mono font-bold uppercase tracking-wider text-black">
+            Cart
+          </span>
+
+          <span className="w-2 h-2 rounded-full bg-black" />
+        </Link>
+      </div>
         </div>
       </header>
 
