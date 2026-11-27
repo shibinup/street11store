@@ -284,7 +284,7 @@ export default function UserHomePage() {
 
       // First: API route
       try {
-        const res = await fetch("/api/products?limit=10");
+        const res = await fetch("/api/homeproducts");
 
         if (res.ok) {
           const data = await res.json();

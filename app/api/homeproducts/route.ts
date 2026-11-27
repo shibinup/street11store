@@ -38,8 +38,8 @@ function normalizeDate(val: unknown): string {
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const limitParam = parseInt(searchParams.get("limit") || "10", 10);
-    const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 50);
+  
+    const limit = 10;
 
     const collectionRef = adminDb.collection("products");
 
