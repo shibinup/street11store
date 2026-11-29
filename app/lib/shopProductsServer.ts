@@ -1,0 +1,413 @@
+  import "server-only";
+
+  import { cacheLife, cacheTag } from "next/cache";
+  import type {
+    DocumentData,
+    Query,
+    QueryDocumentSnapshot,
+  } from "firebase-admin/firestore";
+  import { adminDb } from "@/app/lib/firebaseAdmin";
+  import {
+    INITIAL_PAGE_SIZE,
+    MORE_PAGE_SIZE,
+    normalizeShopFilters,
+    type ShopFilterState,
+    type ShopPageResponse,
+    type ShopProduct,
+  } from "@/app/types/shop";
+
+  const PRODUCTS_COLLECTION = "products";
+  const SEARCH_SCAN_BATCH_SIZE = 45;
+  const MAX_SCAN_BATCHES = 12;
+
+  function normalizeDate(val: unknown): string {
+    if (!val) return new Date(0).toISOString();
+    if (typeof val === "string") return val;
+    if (typeof val === "number") return new Date(val).toISOString();
+    if (typeof val === "object" && val !== null) {
+      const obj = val as {
+        toDate?: () => Date;
+        _seconds?: number;
+        seconds?: number;
+      };
+      if (typeof obj.toDate === "function") {
+        try {
+          return obj.toDate().toISOString();
+        } catch {
+          return new Date(0).toISOString();
+        }
+      }
+      const secs = obj._seconds ?? obj.seconds;
+      if (typeof secs === "number") {
+        return new Date(secs * 1000).toISOString();
+      }
+    }
+    return new Date(0).toISOString();
+  }
+
+  function mapDocToShopProduct(doc: QueryDocumentSnapshot<DocumentData>): ShopProduct {
+    const data = doc.data();
+    const images: string[] = Array.isArray(data.images)
+      ? data.images.filter((img): img is string => typeof img === "string" && img.length > 0)
+      : typeof data.imageUrl === "string" && data.imageUrl.length > 0
+      ? [data.imageUrl]
+      : [];
+
+    const price =
+      typeof data.price === "number"
+        ? data.price
+        : Number.parseFloat(String(data.price ?? 0)) || 0;
+
+    return {
+      id: doc.id,
+      name: String(data.name || "Matchday Jersey"),
+      price,
+      currency: String(data.currency || "INR"),
+      category: String(data.category || "Football Kits"),
+      customizationMethod: String(data.customizationMethod || "normal").toLowerCase(),
+      sleeveVariant: data.sleeveVariant ? String(data.sleeveVariant).toLowerCase() : undefined,
+      description: String(
+        data.description || "High-performance breathable matchday football kit."
+      ),
+      images: images.length > 0 ? images : ["/images/placeholder-kit.jpg"],
+      imageUrl: data.imageUrl || images[0] || "/images/placeholder-kit.jpg",
+      createdAt: normalizeDate(data.createdAt || data.timestamp),
+    };
+  }
+
+  function matchesProductFilters(
+    product: ShopProduct,
+    filters: ShopFilterState
+  ): boolean {
+    if (
+      filters.method !== "all" &&
+      product.customizationMethod.toLowerCase() !== filters.method
+    ) {
+      return false;
+    }
+
+    if (
+      filters.sleeve !== "all" &&
+      (product.sleeveVariant || "").toLowerCase() !== filters.sleeve
+    ) {
+      return false;
+    }
+
+    if (filters.minPrice !== null && product.price < filters.minPrice) {
+      return false;
+    }
+
+    if (filters.maxPrice !== null && product.price > filters.maxPrice) {
+      return false;
+    }
+
+    if (filters.search) {
+      const query = filters.search.toLowerCase();
+      const tokens = query.split(/\s+/).filter(Boolean);
+      const haystack = [
+        product.name,
+        product.description,
+        product.category,
+        product.customizationMethod,
+        product.sleeveVariant || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      if (!haystack.includes(query)) {
+        const allTokensPresent = tokens.every((token) => haystack.includes(token));
+        if (!allTokensPresent) return false;
+      }
+    }
+
+    return true;
+  }
+
+  function isMissingIndexError(error: unknown): boolean {
+    if (!error || typeof error !== "object") return false;
+    const err = error as { code?: number | string; message?: string };
+    return (
+      err.code === 9 ||
+      err.code === "failed-precondition" ||
+      (typeof err.message === "string" &&
+        err.message.toLowerCase().includes("index"))
+    );
+  }
+
+  /**
+   * Server-side Firestore query builder for the shop collection.
+   * Applies customization method, sleeve variant, price range, and sort order.
+   */
+  export function buildQuery(
+    filters: ShopFilterState,
+    options?: { includePriceFilters?: boolean }
+  ): Query<DocumentData> {
+    const includePriceFilters = options?.includePriceFilters ?? true;
+    let firestoreQuery: Query<DocumentData> = adminDb.collection(PRODUCTS_COLLECTION);
+
+    if (filters.method !== "all") {
+      firestoreQuery = firestoreQuery.where(
+        "customizationMethod",
+        "==",
+        filters.method
+      );
+    }
+
+    if (filters.sleeve !== "all") {
+      firestoreQuery = firestoreQuery.where("sleeveVariant", "==", filters.sleeve);
+    }
+
+    const hasPriceFilter =
+      includePriceFilters &&
+      (filters.minPrice !== null || filters.maxPrice !== null);
+
+    if (hasPriceFilter) {
+      if (filters.minPrice !== null) {
+        firestoreQuery = firestoreQuery.where("price", ">=", filters.minPrice);
+      }
+      if (filters.maxPrice !== null) {
+        firestoreQuery = firestoreQuery.where("price", "<=", filters.maxPrice);
+      }
+      // Firestore requires the first orderBy field to match the range filter field.
+      firestoreQuery = firestoreQuery
+        .orderBy("price", "asc")
+        .orderBy("createdAt", "desc");
+    } else {
+      firestoreQuery = firestoreQuery.orderBy("createdAt", "desc");
+    }
+
+    return firestoreQuery;
+  }
+
+  async function resolveCursorSnapshot(
+    cursor: string | null | undefined
+  ): Promise<QueryDocumentSnapshot<DocumentData> | null> {
+    if (!cursor || !cursor.trim()) return null;
+    const snap = await adminDb
+      .collection(PRODUCTS_COLLECTION)
+      .doc(cursor.trim())
+      .get();
+    return snap.exists ? (snap as QueryDocumentSnapshot<DocumentData>) : null;
+  }
+
+  /**
+   * Cursor-paginated scan used when text search is active or when a composite
+   * index for combined filters is not yet provisioned in Firestore.
+   */
+  async function scanWithCursorPagination(
+    filters: ShopFilterState,
+    pageSize: number,
+    cursorSnap: QueryDocumentSnapshot<DocumentData> | null,
+    baseQuery: Query<DocumentData>
+  ): Promise<{
+    products: ShopProduct[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    const matched: ShopProduct[] = [];
+    let scanCursor = cursorSnap;
+
+    for (let batch = 0; batch < MAX_SCAN_BATCHES; batch++) {
+      let q = baseQuery.limit(SEARCH_SCAN_BATCH_SIZE);
+      if (scanCursor) {
+        q = q.startAfter(scanCursor);
+      }
+
+      const snapshot = await q.get();
+      if (snapshot.empty) {
+        break;
+      }
+
+      for (const doc of snapshot.docs) {
+        const product = mapDocToShopProduct(doc);
+        if (matchesProductFilters(product, filters)) {
+          matched.push(product);
+          if (matched.length > pageSize) {
+            const pageItems = matched.slice(0, pageSize);
+            return {
+              products: pageItems,
+              nextCursor: pageItems[pageItems.length - 1]?.id ?? null,
+              hasMore: true,
+            };
+          }
+        }
+      }
+
+      scanCursor = snapshot.docs[snapshot.docs.length - 1];
+      if (snapshot.docs.length < SEARCH_SCAN_BATCH_SIZE) {
+        break;
+      }
+    }
+
+    const pageItems = matched.slice(0, pageSize);
+    return {
+      products: pageItems,
+      nextCursor: null,
+      hasMore: false,
+    };
+  }
+
+  async function fetchShopPage(
+    filters: ShopFilterState,
+    pageSize: number,
+    cursor: string | null
+  ): Promise<ShopPageResponse> {
+    const cursorSnap = await resolveCursorSnapshot(cursor);
+    const hasSearch = filters.search.length > 0;
+
+    // Search queries use cursor-based batch scanning on top of the indexed base query
+    // so that Show More (8+8+) works identically across search, filter, and initial views.
+    if (hasSearch) {
+      try {
+        const baseQuery = buildQuery(filters, { includePriceFilters: false });
+        const result = await scanWithCursorPagination(
+          filters,
+          pageSize,
+          cursorSnap,
+          baseQuery
+        );
+
+        return {
+          success: true,
+          products: result.products,
+          nextCursor: result.nextCursor,
+          hasMore: result.hasMore,
+          count: result.products.length,
+          pageSize,
+          fetchedAt: Date.now(),
+          appliedFilters: filters,
+          source: "database",
+        };
+      } catch (error) {
+        if (!isMissingIndexError(error)) throw error;
+        const fallbackBase = adminDb
+          .collection(PRODUCTS_COLLECTION)
+          .orderBy("createdAt", "desc");
+        const result = await scanWithCursorPagination(
+          filters,
+          pageSize,
+          cursorSnap,
+          fallbackBase
+        );
+
+        return {
+          success: true,
+          products: result.products,
+          nextCursor: result.nextCursor,
+          hasMore: result.hasMore,
+          count: result.products.length,
+          pageSize,
+          fetchedAt: Date.now(),
+          appliedFilters: filters,
+          source: "database",
+        };
+      }
+    }
+
+    // Direct indexed cursor query for initial and filter queries
+    try {
+      let q = buildQuery(filters).limit(pageSize + 1);
+      if (cursorSnap) {
+        q = q.startAfter(cursorSnap);
+      }
+
+      const snapshot = await q.get();
+      const hasMore = snapshot.docs.length > pageSize;
+      const docs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+      const products = docs.map(mapDocToShopProduct);
+      const nextCursor = hasMore ? products[products.length - 1]?.id ?? null : null;
+
+      return {
+        success: true,
+        products,
+        nextCursor,
+        hasMore,
+        count: products.length,
+        pageSize,
+        fetchedAt: Date.now(),
+        appliedFilters: filters,
+        source: "database",
+      };
+    } catch (error) {
+      // Graceful fallback if composite index (e.g. customizationMethod + price) is not yet built
+      if (!isMissingIndexError(error)) {
+        throw error;
+      }
+
+      const fallbackBase = adminDb
+        .collection(PRODUCTS_COLLECTION)
+        .orderBy("createdAt", "desc");
+      const result = await scanWithCursorPagination(
+        filters,
+        pageSize,
+        cursorSnap,
+        fallbackBase
+      );
+
+      return {
+        success: true,
+        products: result.products,
+        nextCursor: result.nextCursor,
+        hasMore: result.hasMore,
+        count: result.products.length,
+        pageSize,
+        fetchedAt: Date.now(),
+        appliedFilters: filters,
+        source: "database",
+      };
+    }
+  }
+
+  /**
+   * Server-side cached initial page fetch (15 products).
+   * Caches initial, filter, and search queries separately by normalized filter arguments.
+   */
+  export async function getInitial(
+    rawFilters?: Partial<{
+      method: string | null;
+      minPrice: string | number | null;
+      maxPrice: string | number | null;
+      search: string | null;
+      sleeve: string | null;
+    }>
+  ): Promise<ShopPageResponse> {
+    "use cache";
+    const filters = normalizeShopFilters(rawFilters);
+    cacheLife("minutes");
+    cacheTag(
+      "shop-products",
+      `shop:method:${filters.method}`,
+      `shop:search:${filters.search || "none"}`,
+      `shop:price:${filters.minPrice ?? "0"}-${filters.maxPrice ?? "max"}`
+    );
+
+    return fetchShopPage(filters, INITIAL_PAGE_SIZE, null);
+  }
+
+  /**
+   * Server-side cached cursor pagination fetch (8 products per page).
+   * Works identically for initial, filtered, and searched product streams.
+   */
+  export async function getMore(
+    rawFilters: Partial<{
+      method: string | null;
+      minPrice: string | number | null;
+      maxPrice: string | number | null;
+      search: string | null;
+      sleeve: string | null;
+    }>,
+    cursor: string
+  ): Promise<ShopPageResponse> {
+    "use cache";
+    const filters = normalizeShopFilters(rawFilters);
+    const cleanCursor = cursor.trim();
+    cacheLife("minutes");
+    cacheTag(
+      "shop-products",
+      `shop:method:${filters.method}`,
+      `shop:search:${filters.search || "none"}`,
+      `shop:cursor:${cleanCursor}`
+    );
+
+    return fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor);
+  }
