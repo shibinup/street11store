@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { adminDb,adminAuth } from "@/app/lib/firebaseAdmin";
 
 export interface ProductData {
@@ -302,6 +303,9 @@ export async function DELETE(req: NextRequest) {
 
     // 6. Delete product from Firestore
     await productRef.delete();
+
+    revalidateTag("shop-products", "max");
+    revalidateTag(`product:${productId}`, "max");
 
     // 7. Return success response
     return NextResponse.json(

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowIcon, SearchIcon } from "@/app/components/icons";
@@ -15,7 +15,6 @@ import {
   type CustomizationFilter,
   type ShopFilterState,
   type ShopPageResponse,
-  type ShopProduct,
   type SleeveFilter,
 } from "@/app/types/shop";
 
@@ -86,13 +85,6 @@ export default function ShopCollectionClient({
 
   // Mobile filter drawer toggle
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-
-  // Quick View Modal state
-  const [selectedProduct, setSelectedProduct] = useState<ShopProduct | null>(
-    null
-  );
-  const [selectedSize, setSelectedSize] = useState("L");
-  const [modalImageIndex, setModalImageIndex] = useState(0);
 
   const {
     products,
@@ -176,22 +168,6 @@ export default function ShopCollectionClient({
     committedFilters.sleeve !== "all" ||
     committedFilters.search !== "";
 
-  // Close Quick View modal on Escape
-  useEffect(() => {
-    if (!selectedProduct) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedProduct(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedProduct]);
-
-  const openQuickView = (product: ShopProduct) => {
-    setModalImageIndex(0);
-    setSelectedSize("L");
-    setSelectedProduct(product);
-  };
-
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-black">
       {/* =========================================================
@@ -268,9 +244,9 @@ export default function ShopCollectionClient({
       {/* =========================================================
           MAIN SHOP WORKSPACE (FILTERS + GRID)
       ========================================================= */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10">
         {/* TOP UTILITY BAR (Mobile Filter Toggle + Count + Active Chips) */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-black/15">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6 mb-5 sm:mb-8 border-b border-black/15">
           <div className="flex items-center gap-3 flex-wrap">
             <button
               type="button"
@@ -349,12 +325,12 @@ export default function ShopCollectionClient({
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
           {/* =========================================================
               FILTER SIDEBAR (Drafts only commit on Apply click)
           ========================================================= */}
           <aside
-            className={`w-full lg:w-72 shrink-0 ${
+            className={`w-full lg:w-68 shrink-0 ${
               mobileFiltersOpen ? "block" : "hidden lg:block"
             }`}
           >
@@ -556,16 +532,16 @@ export default function ShopCollectionClient({
           ========================================================= */}
           <div className="flex-1 w-full">
             {isLoading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {Array.from({ length: 6 }).map((_, idx) => (
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+                {Array.from({ length: 8 }).map((_, idx) => (
                   <div
                     key={idx}
-                    className="rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
+                    className="rounded-xl sm:rounded-2xl bg-white border border-black/10 p-2.5 sm:p-3.5 space-y-2.5 animate-pulse"
                   >
-                    <div className="aspect-[4/5] rounded-xl bg-[#EFECE4]" />
-                    <div className="h-5 bg-[#EFECE4] rounded w-3/4" />
-                    <div className="h-4 bg-[#EFECE4] rounded w-1/2" />
-                    <div className="h-10 bg-[#EFECE4] rounded-lg" />
+                    <div className="aspect-[4/5] rounded-lg sm:rounded-xl bg-[#EFECE4]" />
+                    <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
+                    <div className="h-3 bg-[#EFECE4] rounded w-1/2" />
+                    <div className="h-8 bg-[#EFECE4] rounded-lg" />
                   </div>
                 ))}
               </div>
@@ -608,19 +584,21 @@ export default function ShopCollectionClient({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
                   {products.map((product) => {
                     const displayImg =
                       product.imageUrl || product.images[0] || FALLBACK_IMG;
 
                     return (
-                      <article
+                      <Link
                         key={product.id}
-                        className="rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-4 flex flex-col justify-between group shadow-sm hover:shadow-editorial"
+                        href={`/shop/${encodeURIComponent(product.id)}`}
+                        prefetch={true}
+                        className="rounded-xl sm:rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-2.5 sm:p-3.5 flex flex-col justify-between group shadow-xs hover:shadow-editorial focus-visible:outline-2 focus-visible:outline-black"
                       >
                         <div>
                           {/* PRODUCT IMAGE */}
-                          <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#EFECE4] mb-4 border border-black/10 group-hover:border-black/30 transition-colors">
+                          <div className="relative aspect-[4/5] rounded-lg sm:rounded-xl overflow-hidden bg-[#EFECE4] mb-2 sm:mb-3 border border-black/10 group-hover:border-black/30 transition-colors">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={displayImg}
@@ -632,81 +610,59 @@ export default function ShopCollectionClient({
                               }}
                             />
 
-                            {/* BADGES */}
-                            <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
-                              <span className="px-2.5 py-0.5 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[10px] font-bold uppercase tracking-wider">
+                            {/* COMPACT BADGES */}
+                            <div className="absolute top-2 left-2 flex flex-wrap gap-1 z-10">
+                              <span className="px-1.5 sm:px-2 py-0.5 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[8px] sm:text-[10px] font-bold uppercase tracking-wider">
                                 {product.customizationMethod}
                               </span>
                               {product.sleeveVariant && (
-                                <span className="px-2.5 py-0.5 rounded bg-[#FAF9F6]/95 border border-black/20 text-black font-mono text-[10px] uppercase tracking-wider">
+                                <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#FAF9F6]/95 border border-black/20 text-black font-mono text-[9px] uppercase tracking-wider">
                                   {product.sleeveVariant.replace("-", " ")}
                                 </span>
                               )}
                             </div>
-
-                            {/* QUICK VIEW OVERLAY */}
-                            <button
-                              type="button"
-                              onClick={() => openQuickView(product)}
-                              aria-label={`Quick view ${product.name}`}
-                              className="absolute inset-0 bg-[#FAF9F6]/45 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
-                            >
-                              <span className="px-4 py-2 rounded-lg bg-[#FAF9F6] border-2 border-black text-black font-bebas text-lg uppercase tracking-wider shadow-md">
-                                Quick View
-                              </span>
-                            </button>
                           </div>
 
                           {/* PRODUCT DETAILS */}
-                          <p className="text-[11px] font-mono uppercase tracking-widest text-black/55 mb-1">
+                          <p className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-black/55 mb-0.5 truncate">
                             {product.category || "Football Kits"}
                           </p>
 
-                          <h3 className="font-bebas text-2xl tracking-wide text-black uppercase line-clamp-1">
+                          <h3 className="font-bebas text-lg sm:text-xl tracking-wide text-black uppercase line-clamp-1 leading-tight">
                             {product.name}
                           </h3>
 
-                          <p className="text-xs text-black/70 line-clamp-2 mt-1 leading-relaxed">
+                          <p className="hidden sm:line-clamp-1 text-[11px] text-black/65 mt-0.5 leading-snug">
                             {product.description}
                           </p>
                         </div>
 
                         {/* PRICE & ACTION */}
-                        <div className="pt-4 mt-4 border-t border-black/10 flex items-center justify-between gap-2">
-                          <div>
-                            <span className="text-xs text-black/45 line-through mr-2 font-mono">
-                              ₹
-                              {Math.round(product.price * 1.3).toLocaleString(
-                                "en-IN"
-                              )}
-                            </span>
-                            <span className="text-xl font-black text-black font-mono">
+                        <div className="pt-2 sm:pt-3 mt-2 sm:mt-2.5 border-t border-black/10 flex items-center justify-between gap-1.5">
+                          <div className="min-w-0">
+                            <span className="text-sm sm:text-base lg:text-lg font-black text-black font-mono leading-tight">
                               ₹{product.price.toLocaleString("en-IN")}
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => openQuickView(product)}
-                            className="px-4 py-2 rounded-lg bg-[#FAF9F6] border border-black text-black hover:bg-black hover:text-[#FAF9F6] font-bebas text-base uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <span>View Kit</span>
-                            <ArrowIcon className="w-3.5 h-3.5" />
-                          </button>
+                          <span className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg bg-[#FAF9F6] border border-black text-black group-hover:bg-black group-hover:text-[#FAF9F6] font-bebas text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center gap-1 shrink-0">
+                            <span>View</span>
+                            <ArrowIcon className="w-3 h-3" />
+                          </span>
                         </div>
-                      </article>
+                      </Link>
                     );
                   })}
                 </div>
 
                 {/* SHOW MORE CURSOR PAGINATION (+8 ITEMS) */}
-                <div className="mt-12 flex flex-col items-center gap-3">
+                <div className="mt-10 sm:mt-12 flex flex-col items-center gap-3">
                   {hasMore ? (
                     <button
                       type="button"
                       onClick={() => loadMore()}
                       disabled={isFetchingNextPage}
-                      className="font-bebas px-10 py-4 rounded-2xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] disabled:opacity-60 disabled:cursor-wait text-2xl uppercase tracking-wider transition-all shadow-sm cursor-pointer flex items-center gap-3"
+                      className="font-bebas px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] disabled:opacity-60 disabled:cursor-wait text-xl sm:text-2xl uppercase tracking-wider transition-all shadow-sm cursor-pointer flex items-center gap-3"
                     >
                       {isFetchingNextPage ? (
                         <>
@@ -731,162 +687,6 @@ export default function ShopCollectionClient({
           </div>
         </div>
       </section>
-
-      {/* =========================================================
-          QUICK VIEW MODAL
-      ========================================================= */}
-      {selectedProduct && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={selectedProduct.name}
-          onClick={(e) =>
-            e.target === e.currentTarget && setSelectedProduct(null)
-          }
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-md"
-        >
-          <div className="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[#FAF9F6] border-2 border-black rounded-3xl p-6 sm:p-8 shadow-editorial-lg text-black">
-            <button
-              type="button"
-              onClick={() => setSelectedProduct(null)}
-              aria-label="Close modal"
-              className="absolute top-5 right-5 z-10 w-9 h-9 rounded-full bg-white border border-black/20 text-black hover:bg-black hover:text-[#FAF9F6] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              ✕
-            </button>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
-              <div>
-                <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-[#EFECE4] border border-black/15">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={
-                      selectedProduct.images[modalImageIndex] ||
-                      selectedProduct.imageUrl ||
-                      FALLBACK_IMG
-                    }
-                    alt={selectedProduct.name}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.src = FALLBACK_IMG;
-                    }}
-                  />
-                </div>
-
-                {selectedProduct.images.length > 1 && (
-                  <div className="flex gap-2 mt-3">
-                    {selectedProduct.images.map((img, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setModalImageIndex(idx)}
-                        aria-label={`View image ${idx + 1}`}
-                        className={`w-14 h-14 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
-                          modalImageIndex === idx
-                            ? "border-black scale-105"
-                            : "border-black/15 opacity-60"
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={img}
-                          alt={`Preview ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-widest text-black px-2.5 py-0.5 rounded bg-[#EFECE4] border border-black/20">
-                    {selectedProduct.category}
-                  </span>
-
-                  <h3 className="font-bebas text-3xl uppercase text-black mt-2 leading-tight tracking-wide">
-                    {selectedProduct.name}
-                  </h3>
-                </div>
-
-                <div className="flex items-baseline gap-3 flex-wrap">
-                  <span className="text-2xl font-black text-black font-mono">
-                    ₹{selectedProduct.price.toLocaleString("en-IN")}
-                  </span>
-                  <span className="text-sm text-black/45 line-through font-mono">
-                    ₹
-                    {Math.round(selectedProduct.price * 1.3).toLocaleString(
-                      "en-IN"
-                    )}
-                  </span>
-                </div>
-
-                <p className="text-xs text-black/75 leading-relaxed">
-                  {selectedProduct.description}
-                </p>
-
-                <div className="p-3 rounded-xl bg-[#EFECE4] border border-black/15 text-xs space-y-1">
-                  <div>
-                    <span className="text-black/60 font-mono">Method: </span>
-                    <span className="font-bold uppercase">
-                      {selectedProduct.customizationMethod}
-                    </span>
-                  </div>
-                  {selectedProduct.sleeveVariant && (
-                    <div>
-                      <span className="text-black/60 font-mono">Sleeve: </span>
-                      <span className="font-bold uppercase">
-                        {selectedProduct.sleeveVariant}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <span className="text-xs font-mono uppercase tracking-widest text-black/65 block mb-2">
-                    Select Size:
-                  </span>
-                  <div className="flex gap-2">
-                    {["S", "M", "L", "XL", "XXL"].map((size) => (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => setSelectedSize(size)}
-                        aria-pressed={selectedSize === size}
-                        className={`w-10 h-10 rounded-lg font-bold font-mono text-xs uppercase border transition-all cursor-pointer ${
-                          selectedSize === size
-                            ? "bg-black text-[#FAF9F6] border-black"
-                            : "bg-white text-black border-black/20 hover:border-black"
-                        }`}
-                      >
-                        {size}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-2">
-                  <Link
-                    href="/cart"
-                    className="w-full py-3.5 rounded-xl bg-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-2xl uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
-                  >
-                    <span>Proceed To Cart (Size {selectedSize})</span>
-                    <ArrowIcon />
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProduct(null)}
-                    className="w-full py-2.5 rounded-xl border border-black/20 text-black/75 hover:text-black hover:border-black text-xs uppercase tracking-wider font-mono transition-colors cursor-pointer"
-                  >
-                    Close Preview
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

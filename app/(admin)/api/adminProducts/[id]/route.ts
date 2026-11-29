@@ -1,5 +1,6 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 
@@ -620,6 +621,9 @@ export async function PATCH(
     await productRef.update(updateData);
 
     firestoreUpdated = true;
+
+    revalidateTag("shop-products", "max");
+    revalidateTag(`product:${id}`, "max");
 
     // ----------------------------------
     // 13. Delete previous ImgBB images

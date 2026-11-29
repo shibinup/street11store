@@ -3,6 +3,7 @@
   import { cacheLife, cacheTag } from "next/cache";
   import type {
     DocumentData,
+    DocumentSnapshot,
     Query,
     QueryDocumentSnapshot,
   } from "firebase-admin/firestore";
@@ -45,8 +46,8 @@
     return new Date(0).toISOString();
   }
 
-  function mapDocToShopProduct(doc: QueryDocumentSnapshot<DocumentData>): ShopProduct {
-    const data = doc.data();
+  function mapDocToShopProduct(doc: DocumentSnapshot<DocumentData>): ShopProduct {
+    const data = doc.data() ?? {};
     const images: string[] = Array.isArray(data.images)
       ? data.images.filter((img): img is string => typeof img === "string" && img.length > 0)
       : typeof data.imageUrl === "string" && data.imageUrl.length > 0
@@ -69,7 +70,7 @@
       description: String(
         data.description || "High-performance breathable matchday football kit."
       ),
-      images: images.length > 0 ? images : ["/images/placeholder-kit.jpg"],
+      images: images.length > 0 ? images.slice(0, 3) : ["/images/placeholder-kit.jpg"],
       imageUrl: data.imageUrl || images[0] || "/images/placeholder-kit.jpg",
       createdAt: normalizeDate(data.createdAt || data.timestamp),
     };
@@ -410,4 +411,51 @@
     );
 
     return fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor);
+  }
+
+  /**
+   * Server-side cached single product lookup by Firestore document ID.
+   * Ensures 1 to 3 product images are normalized and cached with product-level tags.
+   */
+  export async function getProductById(
+    id: string
+  ): Promise<ShopProduct | null> {
+    "use cache";
+    const cleanId = id.trim();
+    if (!cleanId) return null;
+
+    cacheLife("hours");
+    cacheTag("shop-products", `product:${cleanId}`);
+
+    const snap = await adminDb
+      .collection(PRODUCTS_COLLECTION)
+      .doc(cleanId)
+      .get();
+
+    if (!snap.exists) {
+      return null;
+    }
+
+    return mapDocToShopProduct(snap);
+  }
+
+  /**
+   * Server-side cached list of product IDs for static shell / build-time prerendering.
+   */
+  export async function getCachedProductIds(limit = 20): Promise<string[]> {
+    "use cache";
+    cacheLife("hours");
+    cacheTag("shop-products");
+
+    try {
+      const snapshot = await adminDb
+        .collection(PRODUCTS_COLLECTION)
+        .orderBy("createdAt", "desc")
+        .limit(limit)
+        .get();
+
+      return snapshot.docs.map((doc) => doc.id);
+    } catch {
+      return [];
+    }
   }

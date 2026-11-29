@@ -1,7 +1,5 @@
 
-
 import { NextRequest, NextResponse } from "next/server";
-
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 
 import { FieldValue } from "firebase-admin/firestore";
@@ -689,6 +687,8 @@ export async function POST(request: NextRequest) {
       .collection("products")
 
       .add(productData);
+
+   
 
     // ----------------------------------
 

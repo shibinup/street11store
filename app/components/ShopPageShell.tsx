@@ -31,19 +31,19 @@ export function ShopPageSkeleton() {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="flex flex-col lg:flex-row gap-8">
-          <div className="hidden lg:block w-72 h-[480px] rounded-2xl bg-white border border-black/10 animate-pulse" />
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-            {Array.from({ length: 6 }).map((_, idx) => (
+      <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+          <div className="hidden lg:block w-68 h-[460px] rounded-2xl bg-white border border-black/10 animate-pulse shrink-0" />
+          <div className="flex-1 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+            {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
+                className="rounded-xl sm:rounded-2xl bg-white border border-black/10 p-2.5 sm:p-3.5 space-y-2.5 animate-pulse"
               >
-                <div className="aspect-[4/5] rounded-xl bg-[#EFECE4]" />
-                <div className="h-5 bg-[#EFECE4] rounded w-3/4" />
-                <div className="h-4 bg-[#EFECE4] rounded w-1/2" />
-                <div className="h-10 bg-[#EFECE4] rounded-lg" />
+                <div className="aspect-[4/5] rounded-lg sm:rounded-xl bg-[#EFECE4]" />
+                <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
+                <div className="h-3 bg-[#EFECE4] rounded w-1/2" />
+                <div className="h-8 bg-[#EFECE4] rounded-lg" />
               </div>
             ))}
           </div>
