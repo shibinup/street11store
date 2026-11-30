@@ -1,14 +1,30 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { ShopProduct } from "@/app/types/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
 
+// Put your size chart image in /public and update the file name here if needed.
+const SIZE_CHART_IMG = "/sizechart.jpg";
+
+const SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"] as const;
+type Size = (typeof SIZES)[number];
+const DEFAULT_SIZE: Size = "S";
+const MIN_QTY = 1;
+
+export interface PurchaseSelection {
+  product: ShopProduct;
+  size: Size;
+  quantity: number;
+}
+
 interface ProductDetailClientProps {
   product: ShopProduct;
+  onAddToCart?: (selection: PurchaseSelection) => void;
+  onBuyNow?: (selection: PurchaseSelection) => void;
 }
 
 function formatCreatedDate(iso: string): string | null {
@@ -24,6 +40,8 @@ function formatCreatedDate(iso: string): string | null {
 
 export default function ProductDetailClient({
   product,
+  onAddToCart,
+  onBuyNow,
 }: ProductDetailClientProps) {
   const galleryImages = useMemo(() => {
     const raw =
@@ -33,15 +51,61 @@ export default function ProductDetailClient({
           ? [product.imageUrl]
           : [];
     const cleaned = raw
-      .filter((img): img is string => typeof img === "string" && img.trim().length > 0)
+      .filter(
+        (img): img is string =>
+          typeof img === "string" && img.trim().length > 0
+      )
       .slice(0, 3);
     return cleaned.length > 0 ? cleaned : [FALLBACK_IMG];
   }, [product.images, product.imageUrl]);
 
   const [activeIndex, setActiveIndex] = useState(0);
-  const currentImage = galleryImages[activeIndex] ?? galleryImages[0] ?? FALLBACK_IMG;
-  const formattedDate = formatCreatedDate(product.createdAt);
+  const [selectedSize, setSelectedSize] = useState<Size>(DEFAULT_SIZE);
+  const [quantity, setQuantity] = useState<number>(MIN_QTY);
+  const [showSizeChart, setShowSizeChart] = useState(false);
 
+  const currentImage =
+    galleryImages[activeIndex] ?? galleryImages[0] ?? FALLBACK_IMG;
+  // kept from original (not rendered currently)
+  void formatCreatedDate(product.createdAt);
+
+  const decrement = useCallback(
+    () => setQuantity((q) => Math.max(MIN_QTY, q - 1)),
+    []
+  );
+  const increment = useCallback(() => setQuantity((q) => q + 1), []);
+
+  const handleQtyInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, "");
+    if (digits === "") {
+      setQuantity(MIN_QTY);
+      return;
+    }
+    setQuantity(Math.max(MIN_QTY, parseInt(digits, 10)));
+  };
+
+  const selection: PurchaseSelection = {
+    product,
+    size: selectedSize,
+    quantity,
+  };
+
+  // Size chart modal: close on Escape + lock body scroll while open
+  useEffect(() => {
+    if (!showSizeChart) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowSizeChart(false);
+    };
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showSizeChart]);
+
+  const totalPrice = product.price * quantity;
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-black">
@@ -58,7 +122,7 @@ export default function ProductDetailClient({
             shop
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="text-black font-bold truncate max-w-[240px] sm:max-w-md">
+          <span className="text-black font-bold truncate max-w-[200px] sm:max-w-md">
             {product.name}
           </span>
         </nav>
@@ -66,7 +130,7 @@ export default function ProductDetailClient({
         {/* PRODUCT DETAIL GRID */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* LEFT: 1 TO 3 IMAGE GALLERY */}
-          <div className="lg:col-span-6 space-y-3 sm:space-y-4">
+          <div className="lg:col-span-6 space-y-3 sm:space-y-4 lg:sticky lg:top-6">
             <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 shadow-editorial">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -79,7 +143,7 @@ export default function ProductDetailClient({
               />
 
               {/* TOP TAGS */}
-              <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
+              <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-1.5 z-10">
                 <span className="px-2.5 py-1 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider">
                   {product.customizationMethod}
                 </span>
@@ -99,7 +163,7 @@ export default function ProductDetailClient({
 
             {/* THUMBNAILS (1 TO 3 IMAGES) */}
             {galleryImages.length > 1 && (
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
                 {galleryImages.map((img, idx) => {
                   const isActive = activeIndex === idx;
                   return (
@@ -134,12 +198,7 @@ export default function ProductDetailClient({
           {/* RIGHT: COMPLETE PRODUCT INFORMATION */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-3 pb-5 border-b border-black/15">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-[11px] font-mono uppercase tracking-widest text-black">
-                <span className="w-2 h-2 rounded-full bg-black" />
-                <span>{product.category || "Football Kits"}</span>
-              </div>
-
-              <h1 className="font-bebas text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wide text-black leading-[0.95]">
+              <h1 className="font-bebas text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wide text-black leading-[0.95] break-words">
                 {product.name}
               </h1>
 
@@ -170,14 +229,6 @@ export default function ProductDetailClient({
               </h2>
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
-                  <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
-                    Category
-                  </dt>
-                  <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                    {product.category || "Football Kits"}
-                  </dd>
-                </div>
 
                 <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
                   <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
@@ -198,14 +249,103 @@ export default function ProductDetailClient({
                     </dd>
                   </div>
                 )}
-
               </dl>
             </div>
 
-            {/* ONLY ADD TO CART & BUY IT NOW BUTTONS */}
+            {/* SIZE SELECTOR */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <h2 className="font-bebas text-2xl uppercase tracking-wider text-black">
+                  Select Size{" "}
+                  <span className="font-mono text-xs text-black/60 tracking-widest">
+                    ({selectedSize})
+                  </span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowSizeChart(true)}
+                  className="text-xs font-mono uppercase tracking-wider underline underline-offset-4 text-black/70 hover:text-black transition-colors cursor-pointer"
+                >
+                  View Size Chart
+                </button>
+              </div>
+
+              <div
+                role="radiogroup"
+                aria-label="Select size"
+                className="grid grid-cols-4 sm:grid-cols-7 gap-2"
+              >
+                {SIZES.map((size) => {
+                  const isSelected = selectedSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setSelectedSize(size)}
+                      className={`h-11 rounded-xl font-bebas text-xl tracking-wider uppercase border-2 transition-all cursor-pointer active:scale-[0.97] ${
+                        isSelected
+                          ? "bg-black text-[#FAF9F6] border-black"
+                          : "bg-white text-black border-black/20 hover:border-black"
+                      }`}
+                    >
+                      {size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* QUANTITY */}
+            <div className="space-y-3">
+              <h2 className="font-bebas text-2xl uppercase tracking-wider text-black">
+                Quantity
+              </h2>
+              <div className="flex items-center justify-between sm:justify-start gap-4 flex-wrap">
+                <div className="inline-flex items-center rounded-xl border-2 border-black bg-white overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={decrement}
+                    disabled={quantity <= MIN_QTY}
+                    aria-label="Decrease quantity"
+                    className="w-11 h-11 flex items-center justify-center font-bebas text-2xl hover:bg-[#EFECE4] active:bg-[#E5E1D6] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors cursor-pointer"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={quantity}
+                    onChange={handleQtyInput}
+                    aria-label="Quantity"
+                    className="w-14 h-11 text-center font-bebas text-2xl bg-transparent border-x-2 border-black focus:outline-none focus:bg-[#F7F5F0]"
+                  />
+                  <button
+                    type="button"
+                    onClick={increment}
+                    aria-label="Increase quantity"
+                    className="w-11 h-11 flex items-center justify-center font-bebas text-2xl hover:bg-[#EFECE4] active:bg-[#E5E1D6] transition-colors cursor-pointer"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <p className="font-mono text-xs uppercase tracking-wider text-black/70">
+                  Total:{" "}
+                  <span className="font-bold text-black text-sm">
+                    ₹{totalPrice.toLocaleString("en-IN")}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {/* ADD TO CART & BUY IT NOW BUTTONS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
+                onClick={() => onAddToCart?.(selection)}
                 className="w-full py-3.5 px-6 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer"
               >
                 Add to Cart
@@ -213,6 +353,7 @@ export default function ProductDetailClient({
 
               <button
                 type="button"
+                onClick={() => onBuyNow?.(selection)}
                 className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
               >
                 Buy It Now
@@ -221,6 +362,45 @@ export default function ProductDetailClient({
           </div>
         </div>
       </div>
+
+      {/* SIZE CHART MODAL */}
+      {showSizeChart && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Size chart"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+          onClick={() => setShowSizeChart(false)}
+        >
+          <div
+            className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-[#FAF9F6] border-2 border-black shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-black/15 bg-white">
+              <h2 className="font-bebas text-2xl sm:text-3xl uppercase tracking-wider">
+                Size Chart
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowSizeChart(false)}
+                aria-label="Close size chart"
+                className="w-9 h-9 flex items-center justify-center rounded-full border-2 border-black font-bebas text-xl hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="overflow-auto p-3 sm:p-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={SIZE_CHART_IMG}
+                alt="Size chart"
+                className="w-full h-auto mx-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
