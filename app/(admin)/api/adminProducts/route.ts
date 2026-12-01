@@ -23,6 +23,7 @@ export interface ProductData {
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
+const HOME_PRODUCT_CACHE="public-products-3hr-cache"
 
 const MAX_PRODUCTS = 10;
 const SEARCH_SCAN_LIMIT = 10;
@@ -531,7 +532,8 @@ export async function DELETE(req: NextRequest) {
     // Also invalidate your existing public shop caches.
     revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
     revalidateTag(`product:${productId}`, "max");
-
+    revalidateTag(HOME_PRODUCT_CACHE, "max");
+    
     // 7. Return success.
     return privateJson({
       success: true,

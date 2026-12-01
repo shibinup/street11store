@@ -29,6 +29,8 @@ const ALLOWED_CUSTOMIZATION_METHODS = [
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
+const HOME_PRODUCT_CACHE="public-products-3hr-cache"
+
 
 type CustomizationMethod =
   (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];
@@ -349,6 +351,10 @@ function invalidateProductCaches(productId: string) {
   revalidateTag(`product:${productId}`, {
     expire: 0,
   });
+
+
+  
+   revalidateTag(HOME_PRODUCT_CACHE, "max");
 
   // Existing public shop caches.
   revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
