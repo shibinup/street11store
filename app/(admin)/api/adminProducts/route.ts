@@ -1,6 +1,12 @@
+
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
-import { adminDb,adminAuth } from "@/app/lib/firebaseAdmin";
+import {
+  cacheLife,
+  cacheTag,
+  revalidateTag,
+} from "next/cache";
+import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
+
 
 export interface ProductData {
   id: string;
@@ -15,15 +21,50 @@ export interface ProductData {
   [key: string]: unknown;
 }
 
+const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
+const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
+
+const MAX_PRODUCTS = 10;
+const SEARCH_SCAN_LIMIT = 10;
+
 /**
- * Normalizes different Firestore timestamp representations to an ISO date string
+ * All authenticated API responses are private and not
+ * stored by browsers, proxies, or shared HTTP caches.
+ *
+ * This does NOT disable the internal Next.js data cache.
+ */
+function privateJson(
+  data: unknown,
+  status = 200
+) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store, max-age=0",
+      "Vary": "Authorization",
+    },
+  });
+}
+
+/**
+ * Normalize Firestore timestamp representations.
  */
 function normalizeDate(val: unknown): string {
   if (!val) return new Date().toISOString();
+
   if (typeof val === "string") return val;
-  if (typeof val === "number") return new Date(val).toISOString();
+
+  if (typeof val === "number") {
+    return new Date(val).toISOString();
+  }
+
   if (typeof val === "object" && val !== null) {
-    const obj = val as { toDate?: () => Date; _seconds?: number; seconds?: number };
+    const obj = val as {
+      toDate?: () => Date;
+      _seconds?: number;
+      seconds?: number;
+    };
+
     if (typeof obj.toDate === "function") {
       try {
         return obj.toDate().toISOString();
@@ -31,57 +72,141 @@ function normalizeDate(val: unknown): string {
         return new Date().toISOString();
       }
     }
-    const secs = obj._seconds ?? obj.seconds;
-    if (typeof secs === "number") {
-      return new Date(secs * 1000).toISOString();
+
+    const seconds = obj._seconds ?? obj.seconds;
+
+    if (typeof seconds === "number") {
+      return new Date(seconds * 1000).toISOString();
     }
   }
+
   return new Date().toISOString();
 }
 
 /**
- * Calculates string edit distance (Levenshtein) for fuzzy/similar name matching
+ * Safely convert Firestore price values into numbers.
  */
-function levenshteinDistance(a: string, b: string): number {
+function normalizeNumber(value: unknown): number {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  if (typeof value === "string") {
+    const parsed = parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  return 0;
+}
+
+/**
+ * Safely convert Firestore stock values into numbers.
+ */
+function normalizeStock(value: unknown): number {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  if (typeof value === "string") {
+    const parsed = parseInt(value, 10);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  return 0;
+}
+
+/**
+ * Convert a Firestore document into a serializable product.
+ */
+function mapProduct(
+  id: string,
+  data: FirebaseFirestore.DocumentData
+): ProductData {
+  return {
+    id,
+    name: (data.name || data.title || "Untitled Product").toString(),
+    price: normalizeNumber(data.price),
+    category: (data.category || "General").toString(),
+    stock: normalizeStock(data.stock),
+    description: (data.description || "").toString(),
+    imageUrl: (data.imageUrl || data.image || "").toString(),
+    createdAt: normalizeDate(
+      data.createdAt ||
+      data.created_at ||
+      data.timestamp
+    ),
+    updatedAt: normalizeDate(
+      data.updatedAt || data.updated_at
+    ),
+  };
+}
+
+/**
+ * Levenshtein distance for fuzzy matching.
+ */
+function levenshteinDistance(
+  a: string,
+  b: string
+): number {
   const m = a.length;
   const n = b.length;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
 
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  const dp: number[][] = Array.from(
+    { length: m + 1 },
+    () => Array(n + 1).fill(0)
+  );
+
+  for (let i = 0; i <= m; i++) {
+    dp[i][0] = i;
+  }
+
+  for (let j = 0; j <= n; j++) {
+    dp[0][j] = j;
+  }
 
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
       if (a[i - 1] === b[j - 1]) {
         dp[i][j] = dp[i - 1][j - 1];
       } else {
-        dp[i][j] = 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+        dp[i][j] =
+          1 +
+          Math.min(
+            dp[i - 1][j],
+            dp[i][j - 1],
+            dp[i - 1][j - 1]
+          );
       }
     }
   }
+
   return dp[m][n];
 }
 
 /**
- * Computes a similarity score between a search query and a target string
- * Higher score = more relevant match
+ * Calculate similarity between search query and product name.
  */
-function computeSimilarity(query: string, target: string): number {
+function computeSimilarity(
+  query: string,
+  target: string
+): number {
   const q = query.toLowerCase().trim();
   const t = target.toLowerCase().trim();
 
   if (!q || !t) return 0;
-  if (t === q) return 100; // Exact match
-  if (t.startsWith(q)) return 85; // Starts with query
-  if (t.includes(q)) return 70; // Substring match
 
-  // Token / word matching
+  if (t === q) return 100;
+  if (t.startsWith(q)) return 85;
+  if (t.includes(q)) return 70;
+
   const targetWords = t.split(/[\s\-_,]+/);
   const queryWords = q.split(/[\s\-_,]+/);
 
   let score = 0;
+
   for (const qw of queryWords) {
     if (!qw) continue;
+
     for (const tw of targetWords) {
       if (tw === qw) {
         score += 50;
@@ -93,99 +218,233 @@ function computeSimilarity(query: string, target: string): number {
     }
   }
 
- 
   if (score === 0 && q.length >= 3) {
-    const sample = t.slice(0, Math.min(t.length, q.length + 3));
-    const dist = levenshteinDistance(q, sample);
-    if (dist <= 1 && q.length >= 3) score += 30;
-    else if (dist <= 2 && q.length >= 5) score += 20;
+    const sample = t.slice(
+      0,
+      Math.min(t.length, q.length + 3)
+    );
+
+    const distance = levenshteinDistance(q, sample);
+
+    if (distance <= 1) {
+      score += 30;
+    } else if (distance <= 2 && q.length >= 5) {
+      score += 20;
+    }
   }
 
   return score;
 }
 
 /**
- * GET /api/products
- * Query Params:
- *  - limit: number (default: 10)
- *  - search: string (optional - searches by name similarity)
+ * CACHE LAYER
+ *
+ * This function is independent of the request and authentication.
+ *
+ * Only the Firestore product data is cached.
+ *
+ * Cache:
+ * - Revalidate: 7 days
+ * - Client stale: 5 minutes
+ * - Maximum expiry: 7 days + 1 second
+ *
+ * Cache is shared between authorized admins.
  */
-export async function GET(req: NextRequest) {
-  try {
+async function getCachedAdminProducts(): Promise<ProductData[]> {
+  "use cache";
 
+  cacheLife({
+    stale: 300,
+    revalidate: 604800,
+    expire: 604801,
+  });
+
+  cacheTag(ADMIN_PRODUCTS_CACHE_TAG);
+
+  const collectionRef = adminDb.collection("products");
+
+  let snapshot;
+
+  try {
+    snapshot = await collectionRef
+      .orderBy("createdAt", "desc")
+      .limit(MAX_PRODUCTS)
+      .get();
+
+    if (snapshot.empty) {
+      snapshot = await collectionRef
+        .limit(MAX_PRODUCTS)
+        .get();
+    }
+  } catch {
+    try {
+      snapshot = await collectionRef
+        .orderBy("created_at", "desc")
+        .limit(MAX_PRODUCTS)
+        .get();
+    } catch {
+      snapshot = await collectionRef
+        .limit(MAX_PRODUCTS)
+        .get();
+    }
+  }
+
+  const products: ProductData[] = snapshot.docs.map(
+    (doc) => mapProduct(doc.id, doc.data())
+  );
+
+  // Extra safeguard: sort by creation date.
+  products.sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() -
+      new Date(a.createdAt).getTime()
+  );
+
+  return products;
+}
+
+/**
+ * AUTHENTICATION HELPER
+ *
+ * Every GET and DELETE request must independently
+ * verify the Firebase token and admin custom claim.
+ */
+async function verifyAdmin(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    return NextResponse.json({ error: "Missing or invalid token" }, { status: 401 });
+    return {
+      error: privateJson(
+        { error: "Missing or invalid token" },
+        401
+      ),
+    };
   }
-  //Extract the raw token string by removing "Bearer "
-  const token = authHeader.split(" ")[1];
 
-  // 2. Verify token
-  let claims;
+  const token = authHeader.slice(7).trim();
+
+  if (!token) {
+    return {
+      error: privateJson(
+        { error: "Missing or invalid token" },
+        401
+      ),
+    };
+  }
+
   try {
-    claims = await adminAuth.verifyIdToken(token);
+    // true also checks whether the token was revoked
+    // or the Firebase user was disabled.
+    const claims = await adminAuth.verifyIdToken(token, true);
+
+    if (claims.admin !== true) {
+      return {
+        error: privateJson(
+          { error: "Forbidden: admin only" },
+          403
+        ),
+      };
+    }
+
+    return { claims };
   } catch (error) {
-    return NextResponse.json({ error: "Invalid or expired token" }, { status: 401 });
-  }
+    const code = (error as { code?: string })?.code;
 
-  // 3. Check admin custom claim
-  if (claims.admin !== true) {
-    return NextResponse.json({ error: "Forbidden: admin only" }, { status: 403 });
-  }
+    if (
+      code === "auth/id-token-revoked" ||
+      code === "auth/user-disabled"
+    ) {
+      return {
+        error: privateJson(
+          { error: "Session revoked or user disabled" },
+          401
+        ),
+      };
+    }
 
+    return {
+      error: privateJson(
+        { error: "Invalid or expired token" },
+        401
+      ),
+    };
+  }
+}
+
+/**
+ * GET /api/products
+ *
+ * Query parameters:
+ * - limit: number (default 7, maximum 50)
+ * - search: optional product name search
+ */
+export async function GET(req: NextRequest) {
+  try {
+    // 1. ALWAYS authenticate before accessing cached data.
+    const auth = await verifyAdmin(req);
+
+    if (auth.error) {
+      return auth.error;
+    }
+
+    // 2. Read query parameters after authentication.
     const { searchParams } = new URL(req.url);
-    const limitParam = parseInt(searchParams.get("limit") || "7", 10);
-    const limit = isNaN(limitParam) || limitParam <= 0 ? 10 : Math.min(limitParam, 50);
-    const searchQuery = (searchParams.get("search") || "").trim();
 
-    const collectionRef = adminDb.collection("products");
+    const limitParam = parseInt(
+      searchParams.get("limit") || "7",
+      10
+    );
 
-    // Case 1: Search mode - Search products with similar name
+    const limit =
+      !Number.isFinite(limitParam) || limitParam <= 0
+        ? 10
+        : Math.min(limitParam, MAX_PRODUCTS);
+
+    const searchQuery = (
+      searchParams.get("search") || ""
+    ).trim();
+
+    // 3. Get cached products.
+    // No Firestore read on a valid cache hit.
+    const products = await getCachedAdminProducts();
+
+    // 4. Search mode.
     if (searchQuery) {
-      let snapshot;
-      try {
-        snapshot = await collectionRef.orderBy("createdAt", "desc").limit(10).get();
-      } catch {
-        snapshot = await collectionRef.limit(10).get();
-      }
+      // Preserve your original search behavior:
+      // search within the latest 10 products.
+      const searchProducts = products.slice(
+        0,
+        SEARCH_SCAN_LIMIT
+      );
 
-      const scoredProducts: { product: ProductData; score: number }[] = [];
+      const scoredProducts: {
+        product: ProductData;
+        score: number;
+      }[] = [];
 
-      for (const doc of snapshot.docs) {
-        const data = doc.data();
-        const name = (data.name || data.title || "").toString();
-        const description = (data.description || "").toString();
-        const category = (data.category || "").toString();
+      for (const product of searchProducts) {
+        const nameScore = computeSimilarity(
+          searchQuery,
+          product.name
+        );
 
-        // Calculate relevance score: primarily on name, secondarily on category/description
-        const nameScore = computeSimilarity(searchQuery, name);
-    
-
-        const totalScore = nameScore
-
-        if (totalScore > 0) {
-          const product: ProductData = {
-            id: doc.id,
-            name: name || "Untitled Product",
-            price: typeof data.price === "number" ? data.price : parseFloat(data.price) || 0,
-            category: category || "General",
-            stock: typeof data.stock === "number" ? data.stock : parseInt(data.stock, 10) || 0,
-            description,
-            imageUrl: data.imageUrl || data.image || "",
-            createdAt: normalizeDate(data.createdAt || data.created_at || data.timestamp),
-            updatedAt: normalizeDate(data.updatedAt || data.updated_at),
-          };
-          scoredProducts.push({ product, score: totalScore });
+        if (nameScore > 0) {
+          scoredProducts.push({
+            product,
+            score: nameScore,
+          });
         }
       }
 
-      // Sort by relevance score descending
-      scoredProducts.sort((a, b) => b.score - a.score);
+      scoredProducts.sort(
+        (a, b) => b.score - a.score
+      );
 
-      const matchingProducts = scoredProducts.slice(0, limit).map((item) => item.product);
+      const matchingProducts = scoredProducts
+        .slice(0, limit)
+        .map((item) => item.product);
 
-      return NextResponse.json({
+      return privateJson({
         success: true,
         count: matchingProducts.length,
         totalMatches: scoredProducts.length,
@@ -195,146 +454,110 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Case 2: Default mode - Fetch only 10 latest added products
-    let snapshot;
-    try {
-      // Attempt to order by createdAt descending
-      snapshot = await collectionRef.orderBy("createdAt", "desc").limit(limit).get();
-      if (snapshot.empty) {
-        // Fallback check if createdAt field name varies
-        snapshot = await collectionRef.limit(limit).get();
-      }
-    } catch {
-      // Fallback if index does not exist yet on createdAt
-      try {
-        snapshot = await collectionRef.orderBy("created_at", "desc").limit(limit).get();
-      } catch {
-        snapshot = await collectionRef.limit(limit).get();
-      }
-    }
+    // 5. Default mode.
+    const matchingProducts = products.slice(0, limit);
 
-    const products: ProductData[] = snapshot.docs.map((doc) => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        name: (data.name || data.title || "Untitled Product").toString(),
-        price: typeof data.price === "number" ? data.price : parseFloat(data.price) || 0,
-        category: (data.category || "General").toString(),
-        stock: typeof data.stock === "number" ? data.stock : parseInt(data.stock, 10) || 0,
-        description: (data.description || "").toString(),
-        imageUrl: data.imageUrl || data.image || "",
-        createdAt: normalizeDate(data.createdAt || data.created_at || data.timestamp),
-        updatedAt: normalizeDate(data.updatedAt || data.updated_at),
-      };
-    });
-
-    // In-memory sort by date descending as an extra safeguard
-    products.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    return NextResponse.json({
+    return privateJson({
       success: true,
-      count: products.length,
+      count: matchingProducts.length,
       isSearch: false,
       query: null,
-      products: products.slice(0, limit),
+      products: matchingProducts,
     });
+
   } catch (error: unknown) {
-    const err = error as Error;
-    console.error("Error in GET /api/products:", err);
-    return NextResponse.json(
+    console.error("GET /api/products ERROR:", error);
+
+    return privateJson(
       {
         success: false,
         error: "Failed to fetch products from database",
-        details: err?.message,
       },
-      { status: 500 }
+      500
     );
   }
 }
 
+/**
+ * DELETE /api/products?id=PRODUCT_ID
+ */
 export async function DELETE(req: NextRequest) {
   try {
-    // 1. Verify Firebase authentication token
-    const authHeader = req.headers.get("authorization");
+    // 1. ALWAYS authenticate the request.
+    const auth = await verifyAdmin(req);
 
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        { error: "Unauthorized: Missing authentication token" },
-        { status: 401 }
+    if (auth.error) {
+      return auth.error;
+    }
+
+    // 2. Get product ID.
+    const productId = req.nextUrl.searchParams
+      .get("id")
+      ?.trim();
+
+    if (!productId || productId.includes("/")) {
+      return privateJson(
+        { error: "Valid product ID is required" },
+        400
       );
     }
 
-    const token = authHeader.substring(7);
-
-    const decodedToken = await adminAuth.verifyIdToken(token);
-
-    // 2. Verify admin privileges
-    if (decodedToken.admin !== true) {
-      return NextResponse.json(
-        { error: "Forbidden: Admin access required" },
-        { status: 403 }
-      );
-    }
-
-    // 3. Get product ID from query parameters
-    const productId = req.nextUrl.searchParams.get("id");
-
-    if (!productId || !productId.trim()) {
-      return NextResponse.json(
-        { error: "Product ID is required" },
-        { status: 400 }
-      );
-    }
-
-    // 4. Get Firestore product reference
+    // 3. Get Firestore reference.
     const productRef = adminDb
       .collection("products")
       .doc(productId);
 
-    // 5. Check whether product exists
+    // 4. Verify product exists.
     const productSnap = await productRef.get();
 
     if (!productSnap.exists) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Product not found" },
-        { status: 404 }
+        404
       );
     }
 
-    // 6. Delete product from Firestore
+    // 5. Delete from Firestore.
     await productRef.delete();
 
-    revalidateTag("shop-products", "max");
+    // 6. Invalidate cached product data.
+    //
+    // expire: 0 means the next request must fetch fresh data.
+    // This avoids showing a deleted product from stale cache.
+    revalidateTag(ADMIN_PRODUCTS_CACHE_TAG, {
+      expire: 0,
+    });
+
+    // Also invalidate your existing public shop caches.
+    revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
     revalidateTag(`product:${productId}`, "max");
 
-    // 7. Return success response
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Product deleted successfully",
-        productId,
-      },
-      { status: 200 }
-    );
+    // 7. Return success.
+    return privateJson({
+      success: true,
+      message: "Product deleted successfully",
+      productId,
+    });
 
-  } catch (error) {
-    console.error("DELETE PRODUCT ERROR:", error);
+  } catch (error: unknown) {
+    console.error("DELETE /api/products ERROR:", error);
 
-    // Invalid or expired Firebase token
+    const code = (error as { code?: string })?.code;
+
     if (
-      error instanceof Error &&
-      (error as { code?: string }).code ===
-        "auth/id-token-expired"
+      code === "auth/id-token-expired" ||
+      code === "auth/id-token-revoked" ||
+      code === "auth/user-disabled"
     ) {
-      return NextResponse.json(
-        { error: "Session expired. Please login again." },
-        { status: 401 }
+      return privateJson(
+        { error: "Session expired or revoked. Please login again." },
+        401
       );
     }
 
-    return NextResponse.json(
+    return privateJson(
       { error: "Failed to delete product" },
-      { status: 500 }
+      500
     );
   }
 }

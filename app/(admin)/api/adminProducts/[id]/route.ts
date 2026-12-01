@@ -1,8 +1,14 @@
 
 import { NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
+import {
+  cacheLife,
+  cacheTag,
+  revalidateTag,
+} from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
+
+export const runtime = "nodejs";
 
 const MAX_IMAGES = 3;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -20,6 +26,9 @@ const ALLOWED_CUSTOMIZATION_METHODS = [
   "embroidery",
   "sublimation",
 ] as const;
+
+const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
+const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 
 type CustomizationMethod =
   (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];
@@ -48,10 +57,31 @@ interface RouteContext {
 }
 
 /**
+ * Private API response.
+ *
+ * Prevents browser, CDN and shared HTTP response caching.
+ * Does not disable the internal Next.js server data cache.
+ */
+function privateJson(
+  data: unknown,
+  status = 200
+) {
+  return NextResponse.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store, max-age=0",
+      "Vary": "Authorization",
+    },
+  });
+}
+
+/**
  * Verify Firebase admin authentication.
+ *
+ * Authentication is performed on EVERY GET and PATCH request.
  */
 async function verifyAdmin(request: NextRequest) {
-  const authorization = request.headers.get("Authorization");
+  const authorization = request.headers.get("authorization");
 
   if (!authorization?.startsWith("Bearer ")) {
     return {
@@ -72,7 +102,11 @@ async function verifyAdmin(request: NextRequest) {
   }
 
   try {
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    // true checks token revocation and disabled users.
+    const decodedToken = await adminAuth.verifyIdToken(
+      token,
+      true
+    );
 
     if (decodedToken.admin !== true) {
       return {
@@ -90,7 +124,7 @@ async function verifyAdmin(request: NextRequest) {
     return {
       success: false as const,
       status: 401,
-      message: "Invalid or expired authentication token.",
+      message: "Invalid, expired or revoked authentication token.",
     };
   }
 }
@@ -138,6 +172,62 @@ function formatProduct(id: string, data: any) {
 }
 
 /**
+ * =========================================================
+ * SECURE SERVER-SIDE CACHE
+ * =========================================================
+ *
+ * Each product has an independent cache entry.
+ *
+ * Example:
+ * product ID abc123 -> cache entry abc123
+ * product ID xyz789 -> cache entry xyz789
+ *
+ * Cache duration:
+ * stale:     5 minutes
+ * revalidate: 7 days
+ * expire:    7 days + 1 second
+ *
+ * This function does NOT receive a Firebase token.
+ * It only receives the product ID.
+ *
+ * Authentication must happen before calling this function.
+ */
+async function getCachedProduct(productId: string) {
+  "use cache";
+
+  cacheLife({
+    stale: 300,
+    revalidate: 604800,
+    expire: 604801,
+  });
+
+  // Product-specific cache tag.
+  // Also shares the admin product-list invalidation tag.
+  cacheTag(
+    ADMIN_PRODUCTS_CACHE_TAG,
+    `product:${productId}`
+  );
+
+  const productRef = adminDb
+    .collection("products")
+    .doc(productId);
+
+  const snapshot = await productRef.get();
+
+  if (!snapshot.exists) {
+    return null;
+  }
+
+  const data = snapshot.data();
+
+  if (!data) {
+    return null;
+  }
+
+  return formatProduct(snapshot.id, data);
+}
+
+/**
  * Upload image to ImgBB.
  */
 async function uploadToImgBB(
@@ -153,7 +243,10 @@ async function uploadToImgBB(
 
   const formData = new FormData();
 
-  formData.append("image", buffer.toString("base64"));
+  formData.append(
+    "image",
+    buffer.toString("base64")
+  );
 
   formData.append(
     "name",
@@ -166,6 +259,7 @@ async function uploadToImgBB(
       method: "POST",
       body: formData,
       signal: AbortSignal.timeout(30000),
+      cache: "no-store",
     }
   );
 
@@ -190,7 +284,7 @@ async function uploadToImgBB(
 }
 
 /**
- * Delete ImgBB images.
+ * Delete newly uploaded ImgBB images if Firestore update fails.
  */
 async function deleteImgBBImages(
   images: UploadedImage[]
@@ -202,6 +296,7 @@ async function deleteImgBBImages(
       const response = await fetch(image.deleteUrl, {
         method: "GET",
         signal: AbortSignal.timeout(15000),
+        cache: "no-store",
       });
 
       if (!response.ok) {
@@ -242,94 +337,114 @@ function validateImages(files: FormDataEntryValue[]) {
 }
 
 /**
- * GET: Fetch one product using document ID.
+ * Invalidate product caches after successful update.
+ *
+ * expire: 0 forces the next request to fetch fresh data.
+ */
+function invalidateProductCaches(productId: string) {
+  revalidateTag(ADMIN_PRODUCTS_CACHE_TAG, {
+    expire: 0,
+  });
+
+  revalidateTag(`product:${productId}`, {
+    expire: 0,
+  });
+
+  // Existing public shop caches.
+  revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
+}
+
+/**
+ * =========================================================
+ * GET: Fetch one product by ID
+ * =========================================================
  *
  * URL:
  * /api/adminProducts/[id]
+ *
+ * Security:
+ * - Firebase authentication on every request.
+ * - Admin custom claim on every request.
+ *
+ * Caching:
+ * - Product data cached for 7 days.
+ * - Separate cache for every product ID.
+ * - No shared HTTP response caching.
  */
 export async function GET(
   request: NextRequest,
   context: RouteContext
 ) {
   try {
-    
-    // 1. Verify admin
+    // 1. Verify admin on EVERY request.
     const authResult = await verifyAdmin(request);
 
     if (!authResult.success) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: authResult.message,
         },
-        { status: authResult.status }
+        authResult.status
       );
     }
 
-    // 2. Get dynamic ID
+    // 2. Get product ID.
     const { id } = await context.params;
 
-    if (!id || id.trim().length === 0) {
-      return NextResponse.json(
+    if (!id || !id.trim() || id.includes("/")) {
+      return privateJson(
         {
           success: false,
-          message: "Product ID is required.",
+          message: "Valid product ID is required.",
         },
-        { status: 400 }
+        400
       );
     }
 
-    // 3. Fetch Firestore document
-    const productRef = adminDb
-      .collection("products")
-      .doc(id);
+    // 3. Get product from server-side cache.
+    //
+    // Cache hit:
+    // No Firestore read.
+    //
+    // Cache miss:
+    // Fetch from Firestore and cache the result.
+    const product = await getCachedProduct(id);
 
-    const productSnapshot = await productRef.get();
-
-    if (!productSnapshot.exists) {
-      return NextResponse.json(
+    // 4. Check whether product exists.
+    if (!product) {
+      return privateJson(
         {
           success: false,
           message: "Product not found.",
         },
-        { status: 404 }
+        404
       );
     }
 
-    // 4. Return product
-    const product = formatProduct(
-      productSnapshot.id,
-      productSnapshot.data()
-    );
-
-    return NextResponse.json(
-      {
-        success: true,
-        product,
-      },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "no-store",
-        },
-      }
-    );
+    // 5. Return product.
+    return privateJson({
+      success: true,
+      product,
+    });
 
   } catch (error) {
     console.error("GET_ADMIN_PRODUCT_ERROR:", error);
 
-    return NextResponse.json(
+    return privateJson(
       {
         success: false,
         message: "Failed to fetch product.",
       },
-      { status: 500 }
+      500
     );
   }
 }
 
 /**
- * PATCH: Update an existing product.
+ * =========================================================
+ * PATCH: Update an existing product
+ * =========================================================
  *
  * URL:
  * /api/adminProducts/[id]
@@ -349,42 +464,33 @@ export async function PATCH(
   let firestoreUpdated = false;
 
   try {
-    // ----------------------------------
-    // 1. Verify admin authentication
-    // ----------------------------------
-
+    // 1. Verify admin authentication.
     const authResult = await verifyAdmin(request);
 
     if (!authResult.success) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: authResult.message,
         },
-        { status: authResult.status }
+        authResult.status
       );
     }
 
-    // ----------------------------------
-    // 2. Get product ID
-    // ----------------------------------
-
+    // 2. Get product ID.
     const { id } = await context.params;
 
-    if (!id || id.trim().length === 0) {
-      return NextResponse.json(
+    if (!id || !id.trim() || id.includes("/")) {
+      return privateJson(
         {
           success: false,
-          message: "Product ID is required.",
+          message: "Valid product ID is required.",
         },
-        { status: 400 }
+        400
       );
     }
 
-    // ----------------------------------
-    // 3. Find existing product
-    // ----------------------------------
-
+    // 3. Find existing product.
     const productRef = adminDb
       .collection("products")
       .doc(id);
@@ -392,21 +498,18 @@ export async function PATCH(
     const productSnapshot = await productRef.get();
 
     if (!productSnapshot.exists) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "Product not found.",
         },
-        { status: 404 }
+        404
       );
     }
 
     const existingProduct = productSnapshot.data()!;
 
-    // ----------------------------------
-    // 4. Read FormData
-    // ----------------------------------
-
+    // 4. Read FormData.
     const formData = await request.formData();
 
     const name = formData.get("name");
@@ -419,22 +522,19 @@ export async function PATCH(
 
     const files = formData.getAll("images");
 
-    // ----------------------------------
-    // 5. Validate required fields
-    // ----------------------------------
-
+    // 5. Validate required fields.
     if (
       typeof name !== "string" ||
       typeof priceValue !== "string" ||
       typeof description !== "string" ||
       typeof customizationMethod !== "string"
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "All product fields are required.",
         },
-        { status: 400 }
+        400
       );
     }
 
@@ -445,13 +545,13 @@ export async function PATCH(
       !trimmedName ||
       trimmedName.length > MAX_NAME_LENGTH
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message:
             "Product name is required (maximum 100 characters).",
         },
-        { status: 400 }
+        400
       );
     }
 
@@ -459,50 +559,44 @@ export async function PATCH(
       !trimmedDescription ||
       trimmedDescription.length > MAX_DESCRIPTION_LENGTH
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message:
             "Description is required (maximum 2000 characters).",
         },
-        { status: 400 }
+        400
       );
     }
 
-    // ----------------------------------
-    // 6. Validate customization method
-    // ----------------------------------
-
+    // 6. Validate customization method.
     if (
       !ALLOWED_CUSTOMIZATION_METHODS.includes(
         customizationMethod as CustomizationMethod
       )
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "Invalid customization method.",
         },
-        { status: 400 }
+        400
       );
     }
 
     const validatedCustomizationMethod =
       customizationMethod as CustomizationMethod;
 
-    // ----------------------------------
-    // 7. Validate price
-    // ----------------------------------
-
+    // 7. Validate price.
     if (
       !/^\d+(?:\.\d{1,2})?$/.test(priceValue.trim())
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "Please enter a valid price.",
         },
-        { status: 400 }
+        400
       );
     }
 
@@ -513,19 +607,16 @@ export async function PATCH(
       price <= 0 ||
       !Number.isSafeInteger(Math.round(price * 100))
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "Please enter a valid product price.",
         },
-        { status: 400 }
+        400
       );
     }
 
-    // ----------------------------------
-    // 8. Validate existing images
-    // ----------------------------------
-
+    // 8. Validate existing images.
     const existingImages: string[] =
       Array.isArray(existingProduct.images)
         ? existingProduct.images
@@ -537,42 +628,34 @@ export async function PATCH(
       existingImages.length < 1 ||
       existingImages.length > MAX_IMAGES
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: "Existing product images are invalid.",
         },
-        { status: 400 }
+        400
       );
     }
 
-    // ----------------------------------
-    // 9. Validate optional new images
-    // ----------------------------------
-
+    // 9. Validate optional new images.
     const imageValidationError = validateImages(files);
 
     if (imageValidationError) {
-      return NextResponse.json(
+      return privateJson(
         {
           success: false,
           message: imageValidationError,
         },
-        { status: 400 }
+        400
       );
     }
 
-    // ----------------------------------
-    // 10. Upload new images if provided
-    // ----------------------------------
-
+    // 10. Upload new images if provided.
     let imageUrls = existingImages;
 
     if (files.length > 0) {
       uploadedImages = [];
 
-      // Sequential uploads ensure successful uploads
-      // are tracked if a later upload fails.
       for (const file of files) {
         if (file instanceof File) {
           const uploaded = await uploadToImgBB(file);
@@ -585,51 +668,36 @@ export async function PATCH(
       );
     }
 
-    // ----------------------------------
-    // 11. Prepare update data
-    // ----------------------------------
-
+    // 11. Prepare update data.
     const updateData: Record<string, unknown> = {
       name: trimmedName,
-
       price,
-
       currency: "INR",
-
       description: trimmedDescription,
-
       customizationMethod: validatedCustomizationMethod,
-
       images: imageUrls,
-
       imageUrl: imageUrls[0],
-
       updatedAt: FieldValue.serverTimestamp(),
     };
 
-    // Store ImgBB delete URLs for future image replacements.
+    // Store ImgBB delete URLs for future replacements.
     if (files.length > 0) {
       updateData.imageDeleteUrls = uploadedImages
         .map((image) => image.deleteUrl)
         .filter((url): url is string => Boolean(url));
     }
 
-    // ----------------------------------
-    // 12. Update Firestore
-    // ----------------------------------
-
+    // 12. Update Firestore.
     await productRef.update(updateData);
 
     firestoreUpdated = true;
 
-    revalidateTag("shop-products", "max");
-    revalidateTag(`product:${id}`, "max");
+    // 13. Immediately invalidate relevant server caches.
+    //
+    // Next GET request will fetch fresh product data.
+    invalidateProductCaches(id);
 
-    // ----------------------------------
-    // 13. Delete previous ImgBB images
-    // after successful Firestore update
-    // ----------------------------------
-
+    // 14. Delete previous ImgBB images after successful update.
     if (files.length > 0) {
       const oldDeleteUrls: string[] =
         Array.isArray(existingProduct.imageDeleteUrls)
@@ -641,48 +709,48 @@ export async function PATCH(
           await fetch(url, {
             method: "GET",
             signal: AbortSignal.timeout(15000),
+            cache: "no-store",
           });
         })
       );
     }
 
-    // ----------------------------------
-    // 14. Fetch updated product
-    // ----------------------------------
-
+    // 15. Fetch updated product.
     const updatedSnapshot = await productRef.get();
+
+    const updatedData = updatedSnapshot.data();
+
+    if (!updatedData) {
+      throw new Error(
+        "Product updated but could not be retrieved."
+      );
+    }
 
     const updatedProduct = formatProduct(
       updatedSnapshot.id,
-      updatedSnapshot.data()
+      updatedData
     );
 
-    // ----------------------------------
-    // 15. Return success
-    // ----------------------------------
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Product updated successfully.",
-        product: updatedProduct,
-      },
-      { status: 200 }
-    );
+    // 16. Return success.
+    return privateJson({
+      success: true,
+      message: "Product updated successfully.",
+      product: updatedProduct,
+    });
 
   } catch (error) {
     console.error("UPDATE_ADMIN_PRODUCT_ERROR:", error);
 
-    // ----------------------------------
-    // 16. Cleanup newly uploaded images
-    // if Firestore update failed
-    // ----------------------------------
-
-    if (!firestoreUpdated && uploadedImages.length > 0) {
+    // Cleanup newly uploaded images only if
+    // Firestore update did not succeed.
+    if (
+      !firestoreUpdated &&
+      uploadedImages.length > 0
+    ) {
       await deleteImgBBImages(uploadedImages);
     }
 
-    return NextResponse.json(
+    return privateJson(
       {
         success: false,
         message:
@@ -690,7 +758,7 @@ export async function PATCH(
             ? error.message
             : "Failed to update product.",
       },
-      { status: 500 }
+      500
     );
   }
 }
