@@ -374,7 +374,7 @@
   ): Promise<ShopPageResponse> {
     "use cache";
     const filters = normalizeShopFilters(rawFilters);
-    cacheLife("minutes");
+    cacheLife("max");
     cacheTag(
       "shop-products",
       `shop:method:${filters.method}`,
@@ -402,7 +402,7 @@
     "use cache";
     const filters = normalizeShopFilters(rawFilters);
     const cleanCursor = cursor.trim();
-    cacheLife("minutes");
+    cacheLife("max");
     cacheTag(
       "shop-products",
       `shop:method:${filters.method}`,
@@ -424,7 +424,7 @@
     const cleanId = id.trim();
     if (!cleanId) return null;
 
-    cacheLife("hours");
+    cacheLife("max");
     cacheTag("shop-products", `product:${cleanId}`);
 
     const snap = await adminDb
@@ -444,7 +444,7 @@
    */
   export async function getCachedProductIds(limit = 20): Promise<string[]> {
     "use cache";
-    cacheLife("hours");
+    cacheLife("max");
     cacheTag("shop-products");
 
     try {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { unstable_cache } from "next/cache";
 import { adminDb } from "@/app/lib/firebaseAdmin";
 
 export interface PublicProduct {
@@ -35,12 +36,11 @@ function normalizeDate(val: unknown): string {
   return new Date().toISOString();
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-  
-    const limit = 10;
+// 3 hours = 3 * 60 * 60 = 10800 seconds
+const THREE_HOURS_IN_SECONDS = 10800;
 
+const getCachedProducts = unstable_cache(
+  async (limit: number): Promise<PublicProduct[]> => {
     const collectionRef = adminDb.collection("products");
 
     let snapshot;
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       snapshot = await collectionRef.limit(limit).get();
     }
 
-    const products: PublicProduct[] = snapshot.docs.map((doc) => {
+    return snapshot.docs.map((doc) => {
       const data = doc.data();
       const images: string[] = Array.isArray(data.images)
         ? data.images
@@ -68,16 +68,35 @@ export async function GET(req: NextRequest) {
         customizationMethod: data.customizationMethod || "normal",
         description: data.description || "High-performance breathable matchday football kit.",
         images: images.length > 0 ? images : [data.imageUrl || "/images/placeholder-kit.jpg"],
-        imageUrl: data.imageUrl || (images[0] ?? ""),
+        imageUrl: data.imageUrl || (images ?? ""),
         createdAt: normalizeDate(data.createdAt || data.timestamp),
       };
     });
+  },
+  ["public-products-3hr-cache"],
+  {
+    revalidate: THREE_HOURS_IN_SECONDS,
+    tags: ["products"],
+  }
+);
 
-    return NextResponse.json({
-      success: true,
-      count: products.length,
-      products,
-    });
+export async function GET(req: NextRequest) {
+  try {
+    const limit = 10;
+    const products = await getCachedProducts(limit);
+
+    return NextResponse.json(
+      {
+        success: true,
+        count: products.length,
+        products,
+      },
+      {
+        headers: {
+          "Cache-Control": `public, s-maxage=${THREE_HOURS_IN_SECONDS}, stale-while-revalidate=600`,
+        },
+      }
+    );
   } catch (error) {
     console.error("Public products fetch error:", error);
     return NextResponse.json(
