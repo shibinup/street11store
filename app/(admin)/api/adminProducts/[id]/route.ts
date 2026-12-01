@@ -8,7 +8,7 @@ import {
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
 
-export const runtime = "nodejs";
+
 
 const MAX_IMAGES = 3;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
