@@ -76,7 +76,7 @@ const getCachedProducts = unstable_cache(
   ["public-products-3hr-cache"],
   {
     revalidate: THREE_HOURS_IN_SECONDS,
-    tags: ["products"],
+    tags: ["homeproducts"],
   }
 );
 

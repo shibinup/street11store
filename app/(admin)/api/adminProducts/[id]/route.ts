@@ -29,8 +29,7 @@ const ALLOWED_CUSTOMIZATION_METHODS = [
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
-const HOME_PRODUCT_CACHE="public-products-3hr-cache"
-
+const HOME_PRODUCT_CACHE="homeproducts"
 
 type CustomizationMethod =
   (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];

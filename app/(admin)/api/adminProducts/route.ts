@@ -23,7 +23,7 @@ export interface ProductData {
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
-const HOME_PRODUCT_CACHE="public-products-3hr-cache"
+const HOME_PRODUCT_CACHE="homeproducts"
 
 const MAX_PRODUCTS = 10;
 const SEARCH_SCAN_LIMIT = 10;
