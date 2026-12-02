@@ -1,8 +1,6 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import {
-  cacheLife,
-  cacheTag,
+  unstable_cache,
   revalidateTag,
 } from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
@@ -244,24 +242,13 @@ function computeSimilarity(
  *
  * Only the Firestore product data is cached.
  *
- * Cache:
+ * Cache (unstable_cache):
  * - Revalidate: 7 days
- * - Client stale: 5 minutes
- * - Maximum expiry: 7 days + 1 second
+ * - Tag: admin-products
  *
  * Cache is shared between authorized admins.
  */
-async function getCachedAdminProducts(): Promise<ProductData[]> {
-  "use cache";
-
-  cacheLife({
-    stale: 300,
-    revalidate: 604800,
-    expire: 604801,
-  });
-
-  cacheTag(ADMIN_PRODUCTS_CACHE_TAG);
-
+async function fetchAdminProducts(): Promise<ProductData[]> {
   const collectionRef = adminDb.collection("products");
 
   let snapshot;
@@ -303,6 +290,15 @@ async function getCachedAdminProducts(): Promise<ProductData[]> {
 
   return products;
 }
+
+const getCachedAdminProducts = unstable_cache(
+  fetchAdminProducts,
+  ["admin-products-list"],
+  {
+    revalidate: 604800,
+    tags: [ADMIN_PRODUCTS_CACHE_TAG],
+  }
+);
 
 /**
  * AUTHENTICATION HELPER

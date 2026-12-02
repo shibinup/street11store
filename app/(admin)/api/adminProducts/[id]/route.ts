@@ -1,8 +1,6 @@
-
 import { NextRequest, NextResponse } from "next/server";
 import {
-  cacheLife,
-  cacheTag,
+  unstable_cache,
   revalidateTag,
 } from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
@@ -194,38 +192,42 @@ function formatProduct(id: string, data: any) {
  * Authentication must happen before calling this function.
  */
 async function getCachedProduct(productId: string) {
-  "use cache";
+  const getProduct = unstable_cache(
+    async () => {
+      const productRef = adminDb
+        .collection("products")
+        .doc(productId);
 
-  cacheLife({
-    stale: 300,
-    revalidate: 604800,
-    expire: 604801,
-  });
+      const snapshot = await productRef.get();
 
-  // Product-specific cache tag.
-  // Also shares the admin product-list invalidation tag.
-  cacheTag(
-    ADMIN_PRODUCTS_CACHE_TAG,
-    `product:${productId}`
+      if (!snapshot.exists) {
+        return null;
+      }
+
+      const data = snapshot.data();
+
+      if (!data) {
+        return null;
+      }
+
+      return formatProduct(snapshot.id, data);
+    },
+    // Cache key (unique per product ID).
+    ["admin-product", productId],
+    {
+      // 7 days.
+      revalidate: 604800,
+
+      // Product-specific cache tag.
+      // Also shares the admin product-list invalidation tag.
+      tags: [
+        ADMIN_PRODUCTS_CACHE_TAG,
+        `product:${productId}`,
+      ],
+    }
   );
 
-  const productRef = adminDb
-    .collection("products")
-    .doc(productId);
-
-  const snapshot = await productRef.get();
-
-  if (!snapshot.exists) {
-    return null;
-  }
-
-  const data = snapshot.data();
-
-  if (!data) {
-    return null;
-  }
-
-  return formatProduct(snapshot.id, data);
+  return getProduct();
 }
 
 /**
