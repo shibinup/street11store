@@ -3,6 +3,7 @@ import {
   unstable_cache,
   revalidateTag,
 } from "next/cache";
+import { FieldPath } from "firebase-admin/firestore";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 
 
@@ -24,7 +25,9 @@ const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 const HOME_PRODUCT_CACHE="homeproducts"
 
 const MAX_PRODUCTS = 10;
-const SEARCH_SCAN_LIMIT = 10;
+const SEARCH_MAX_RESULTS = 10;
+const SEARCH_BATCH_SIZE = 10;
+const SEARCH_MAX_BATCHES = 15;
 
 /**
  * All authenticated API responses are private and not
@@ -301,6 +304,74 @@ const getCachedAdminProducts = unstable_cache(
 );
 
 /**
+ * Direct database search for admin products matching a name query.
+ * Intentionally uncached so search results always come directly from Firestore.
+ */
+async function searchAdminProductsFromDb(
+  searchQuery: string,
+  limit: number
+): Promise<{ products: ProductData[]; totalMatches: number }> {
+  const collectionRef = adminDb.collection("products");
+  const scoredProducts: {
+    product: ProductData;
+    score: number;
+  }[] = [];
+
+  let lastDoc: FirebaseFirestore.QueryDocumentSnapshot | null = null;
+
+  for (let batch = 0; batch < SEARCH_MAX_BATCHES; batch++) {
+    let query = collectionRef
+      .orderBy(FieldPath.documentId())
+      .limit(SEARCH_BATCH_SIZE);
+
+    if (lastDoc) {
+      query = query.startAfter(lastDoc);
+    }
+
+    const snapshot = await query.get();
+    if (snapshot.empty) {
+      break;
+    }
+
+    for (const doc of snapshot.docs) {
+      const product = mapProduct(doc.id, doc.data());
+      const nameScore = computeSimilarity(searchQuery, product.name);
+
+      if (nameScore > 0) {
+        scoredProducts.push({
+          product,
+          score: nameScore,
+        });
+      }
+    }
+
+    lastDoc = snapshot.docs[snapshot.docs.length - 1];
+    if (snapshot.docs.length < SEARCH_BATCH_SIZE) {
+      break;
+    }
+  }
+
+  scoredProducts.sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+    return (
+      new Date(b.product.createdAt).getTime() -
+      new Date(a.product.createdAt).getTime()
+    );
+  });
+
+  const matchingProducts = scoredProducts
+    .slice(0, limit)
+    .map((item) => item.product);
+
+  return {
+    products: matchingProducts,
+    totalMatches: scoredProducts.length,
+  };
+}
+
+/**
  * AUTHENTICATION HELPER
  *
  * Every GET and DELETE request must independently
@@ -392,66 +463,37 @@ export async function GET(req: NextRequest) {
       10
     );
 
-    const limit =
-      !Number.isFinite(limitParam) || limitParam <= 0
-        ? 10
-        : Math.min(limitParam, MAX_PRODUCTS);
-
     const searchQuery = (
       searchParams.get("search") || ""
     ).trim();
 
-    // 3. Get cached products.
-    // No Firestore read on a valid cache hit.
-    const products = await getCachedAdminProducts();
-
-    // 4. Search mode.
+    // 3. Search mode: query Firestore directly for matching product names (never cached).
     if (searchQuery) {
-      // Preserve your original search behavior:
-      // search within the latest 10 products.
-      const searchProducts = products.slice(
-        0,
-        SEARCH_SCAN_LIMIT
-      );
+      const searchLimit =
+        !Number.isFinite(limitParam) || limitParam <= 0
+          ? SEARCH_MAX_RESULTS
+          : Math.min(limitParam, SEARCH_MAX_RESULTS);
 
-      const scoredProducts: {
-        product: ProductData;
-        score: number;
-      }[] = [];
-
-      for (const product of searchProducts) {
-        const nameScore = computeSimilarity(
-          searchQuery,
-          product.name
-        );
-
-        if (nameScore > 0) {
-          scoredProducts.push({
-            product,
-            score: nameScore,
-          });
-        }
-      }
-
-      scoredProducts.sort(
-        (a, b) => b.score - a.score
-      );
-
-      const matchingProducts = scoredProducts
-        .slice(0, limit)
-        .map((item) => item.product);
+      const { products: matchingProducts, totalMatches } =
+        await searchAdminProductsFromDb(searchQuery, searchLimit);
 
       return privateJson({
         success: true,
         count: matchingProducts.length,
-        totalMatches: scoredProducts.length,
+        totalMatches,
         isSearch: true,
         query: searchQuery,
         products: matchingProducts,
       });
     }
 
-    // 5. Default mode.
+    // 4. Default mode: get latest cached products (no Firestore read on cache hit).
+    const limit =
+      !Number.isFinite(limitParam) || limitParam <= 0
+        ? 10
+        : Math.min(limitParam, MAX_PRODUCTS);
+
+    const products = await getCachedAdminProducts();
     const matchingProducts = products.slice(0, limit);
 
     return privateJson({

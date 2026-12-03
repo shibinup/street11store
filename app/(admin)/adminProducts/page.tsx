@@ -62,7 +62,7 @@ export default function AdminProductsPage() {
         const token = await user.getIdToken();
 
         const url = new URL("/api/adminProducts", window.location.origin);
-        url.searchParams.set("limit", "7");
+        url.searchParams.set("limit", isSearching ? "7" : "7");
 
         if (isSearching && search) {
           url.searchParams.set("search", search.trim());

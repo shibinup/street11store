@@ -100,12 +100,14 @@ async function fetchCollectionPage(
   const params = buildShopSearchParams(filters, cursor);
   const queryString = params.toString();
   const url = queryString ? `/api/shop?${queryString}` : "/api/shop";
+  const isSearchQuery = filters.search.length > 0;
 
   const response = await fetch(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
     },
+    ...(isSearchQuery ? { cache: "no-store" as const } : {}),
   });
 
   if (!response.ok) {
@@ -124,12 +126,15 @@ async function fetchCollectionPage(
  * TanStack Query hook for the shop/collection page.
  * - Initial load fetches 15 products
  * - Each Show More click loads +8 products via Firestore cursor pagination
- * - Caches initial, filter, and search queries separately in TanStack Query
+ * - Caches shop products & non-search filter queries in TanStack Query
+ * - Never caches search bar queries (staleTime: 0, gcTime: 0, cache: "no-store")
  */
 export function useCollectionProducts(
   filters: ShopFilterState,
   initialServerData?: ShopPageResponse
 ) {
+  const isSearchQuery = filters.search.length > 0;
+
   const matchesInitial = Boolean(
     initialServerData &&
       initialServerData.success &&
@@ -159,8 +164,8 @@ export function useCollectionProducts(
       lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     initialData: initialInfiniteData,
     initialDataUpdatedAt: matchesInitial ? initialServerData?.fetchedAt : undefined,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
+    staleTime: isSearchQuery ? 0 : 5 * 60 * 1000,
+    gcTime: isSearchQuery ? 0 : 30 * 60 * 1000,
   });
 
   const products = useMemo<ShopProduct[]>(() => {

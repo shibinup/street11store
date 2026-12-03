@@ -18,8 +18,8 @@ import {
 } from "@/app/types/shop";
 
 const PRODUCTS_COLLECTION = "products";
-const SEARCH_SCAN_BATCH_SIZE = 45;
-const MAX_SCAN_BATCHES = 12;
+const SEARCH_SCAN_BATCH_SIZE = 50;
+const MAX_SCAN_BATCHES = 20;
 
 function normalizeDate(val: unknown): string {
   if (!val) return new Date(0).toISOString();
@@ -207,6 +207,7 @@ async function scanWithCursorPagination(
 }> {
   const matched: ShopProduct[] = [];
   let scanCursor = cursorSnap;
+  let reachedEnd = false;
 
   for (let batch = 0; batch < MAX_SCAN_BATCHES; batch++) {
     let q = baseQuery.limit(SEARCH_SCAN_BATCH_SIZE);
@@ -216,6 +217,7 @@ async function scanWithCursorPagination(
 
     const snapshot = await q.get();
     if (snapshot.empty) {
+      reachedEnd = true;
       break;
     }
 
@@ -236,15 +238,18 @@ async function scanWithCursorPagination(
 
     scanCursor = snapshot.docs[snapshot.docs.length - 1];
     if (snapshot.docs.length < SEARCH_SCAN_BATCH_SIZE) {
+      reachedEnd = true;
       break;
     }
   }
 
   const pageItems = matched.slice(0, pageSize);
+  const hasMore = !reachedEnd && pageItems.length > 0 && Boolean(scanCursor);
+
   return {
     products: pageItems,
-    nextCursor: null,
-    hasMore: false,
+    nextCursor: hasMore ? (scanCursor?.id ?? null) : null,
+    hasMore,
   };
 }
 
@@ -253,14 +258,24 @@ async function fetchShopPage(
   pageSize: number,
   cursor: string | null
 ): Promise<ShopPageResponse> {
+  const cleanCursor = cursor?.trim() || "";
+  const cursorSnap = await resolveCursorSnapshot(cleanCursor);
 
+  if (cleanCursor && !cursorSnap) {
+    return {
+      success: true,
+      products: [],
+      nextCursor: null,
+      hasMore: false,
+      count: 0,
+      pageSize,
+      fetchedAt: Date.now(),
+      appliedFilters: filters,
+      source: "database",
+    };
+  }
 
-
-
-  const cursorSnap = await resolveCursorSnapshot(cursor);
   const hasSearch = filters.search.length > 0;
-
-  console.log("firebase query executed ")
 
   // Search queries use cursor-based batch scanning on top of the indexed base query
   // so that Show More (8+8+) works identically across search, filter, and initial views.
@@ -366,8 +381,9 @@ async function fetchShopPage(
 }
 
 /**
- * Server-side cached initial page fetch (15 products).
- * Caches initial, filter, and search queries separately by normalized filter arguments.
+ * Server-side initial page fetch (15 products).
+ * Caches shop product and filter queries by normalized filter arguments,
+ * while search queries bypass cache and read directly from Firestore.
  */
 export async function getInitial(
   rawFilters?: Partial<{
@@ -380,6 +396,10 @@ export async function getInitial(
 ): Promise<ShopPageResponse> {
   const filters = normalizeShopFilters(rawFilters);
 
+  if (filters.search.length > 0) {
+    return fetchShopPage(filters, INITIAL_PAGE_SIZE, null);
+  }
+
   const cached = unstable_cache(
     async () => fetchShopPage(filters, INITIAL_PAGE_SIZE, null),
     ["shop-initial", JSON.stringify(filters)],
@@ -388,7 +408,7 @@ export async function getInitial(
       tags: [
         "shop-products",
         `shop:method:${filters.method}`,
-        `shop:search:${filters.search || "none"}`,
+        `shop:sleeve:${filters.sleeve}`,
         `shop:price:${filters.minPrice ?? "0"}-${filters.maxPrice ?? "max"}`,
       ],
     }
@@ -398,8 +418,9 @@ export async function getInitial(
 }
 
 /**
- * Server-side cached cursor pagination fetch (8 products per page).
- * Works identically for initial, filtered, and searched product streams.
+ * Server-side cursor pagination fetch (8 products per page).
+ * Works identically for initial, filtered, and searched product streams,
+ * bypassing server cache when a search query is active.
  */
 export async function getMore(
   rawFilters: Partial<{
@@ -414,6 +435,10 @@ export async function getMore(
   const filters = normalizeShopFilters(rawFilters);
   const cleanCursor = cursor.trim();
 
+  if (filters.search.length > 0) {
+    return fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor);
+  }
+
   const cached = unstable_cache(
     async () => fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor),
     ["shop-more", JSON.stringify(filters), cleanCursor],
@@ -422,7 +447,7 @@ export async function getMore(
       tags: [
         "shop-products",
         `shop:method:${filters.method}`,
-        `shop:search:${filters.search || "none"}`,
+        `shop:sleeve:${filters.sleeve}`,
         `shop:cursor:${cleanCursor}`,
       ],
     }

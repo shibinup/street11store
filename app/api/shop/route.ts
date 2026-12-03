@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
   };
 
   const cursor = searchParams.get("cursor")?.trim() || "";
+  const hasSearch = Boolean(rawFilters.search?.trim());
 
   try {
     const data = cursor
@@ -23,7 +24,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(data, {
       status: 200,
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": hasSearch
+          ? "no-store, no-cache, must-revalidate, max-age=0"
+          : "public, s-maxage=60, stale-while-revalidate=300",
       },
     });
   } catch (error) {

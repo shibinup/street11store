@@ -131,6 +131,14 @@ export default function ShopCollectionClient({
   const onSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedSearch = searchInput.trim();
+
+    if (trimmedSearch === committedFilters.search) {
+      if (trimmedSearch !== "") {
+        void refetch();
+      }
+      return;
+    }
+
     const nextFilters: ShopFilterState = {
       ...committedFilters,
       search: trimmedSearch,
