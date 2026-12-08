@@ -404,7 +404,7 @@ export async function getInitial(
     async () => fetchShopPage(filters, INITIAL_PAGE_SIZE, null),
     ["shop-initial", JSON.stringify(filters)],
     {
-      revalidate: false,
+      revalidate: 8 * 60 * 60,   //revalidate after 8 hours
       tags: [
         "shop-products",
         `shop:method:${filters.method}`,
@@ -443,7 +443,7 @@ export async function getMore(
     async () => fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor),
     ["shop-more", JSON.stringify(filters), cleanCursor],
     {
-      revalidate: false,
+      revalidate: 8 * 60 * 60,   //revalidate after 8 hours,
       tags: [
         "shop-products",
         `shop:method:${filters.method}`,

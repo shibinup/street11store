@@ -10,7 +10,7 @@ const FALLBACK_IMG =
 // Put your size chart image in /public and update the file name here if needed.
 const SIZE_CHART_IMG = "/sizechart.jpg";
 
-const SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"] as const;
+const SIZES = [ "S", "M", "L", "XL", "2XL"] as const;
 type Size = (typeof SIZES)[number];
 const DEFAULT_SIZE: Size = "S";
 const MIN_QTY = 1;
