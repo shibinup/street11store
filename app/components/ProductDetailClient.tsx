@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCart } from "@/app/components/CartProvider";
 import type { ShopProduct } from "@/app/types/shop";
 
 const FALLBACK_IMG =
@@ -59,10 +61,14 @@ export default function ProductDetailClient({
     return cleaned.length > 0 ? cleaned : [FALLBACK_IMG];
   }, [product.images, product.imageUrl]);
 
+  const router = useRouter();
+  const { addToCart } = useCart();
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState<Size>(DEFAULT_SIZE);
   const [quantity, setQuantity] = useState<number>(MIN_QTY);
   const [showSizeChart, setShowSizeChart] = useState(false);
+  const [cartFeedback, setCartFeedback] = useState<"idle" | "adding" | "added" | "error">("idle");
 
   const currentImage =
     galleryImages[activeIndex] ?? galleryImages[0] ?? FALLBACK_IMG;
@@ -89,6 +95,38 @@ export default function ProductDetailClient({
     size: selectedSize,
     quantity,
   };
+
+  const handleAddToCartClick = useCallback(async () => {
+    if (onAddToCart) {
+      onAddToCart(selection);
+      return;
+    }
+
+    setCartFeedback("adding");
+    const ok = await addToCart(product, quantity);
+    setCartFeedback(ok ? "added" : "error");
+  }, [onAddToCart, selection, addToCart, product, quantity]);
+
+  const handleBuyNowClick = useCallback(async () => {
+    if (onBuyNow) {
+      onBuyNow(selection);
+      return;
+    }
+
+    setCartFeedback("adding");
+    const ok = await addToCart(product, quantity);
+    if (ok) {
+      router.push("/cart");
+    } else {
+      setCartFeedback("error");
+    }
+  }, [onBuyNow, selection, addToCart, product, quantity, router]);
+
+  useEffect(() => {
+    if (cartFeedback !== "added") return;
+    const timer = setTimeout(() => setCartFeedback("idle"), 3500);
+    return () => clearTimeout(timer);
+  }, [cartFeedback]);
 
   // Size chart modal: close on Escape + lock body scroll while open
   useEffect(() => {
@@ -342,22 +380,53 @@ export default function ProductDetailClient({
             </div>
 
             {/* ADD TO CART & BUY IT NOW BUTTONS */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => onAddToCart?.(selection)}
-                className="w-full py-3.5 px-6 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer"
-              >
-                Add to Cart
-              </button>
+            <div className="space-y-3 pt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleAddToCartClick()}
+                  disabled={cartFeedback === "adding"}
+                  className="w-full py-3.5 px-6 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] active:scale-[0.99] disabled:opacity-60 font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer"
+                >
+                  {cartFeedback === "adding"
+                    ? "Adding..."
+                    : cartFeedback === "added"
+                      ? "Added to Cart ✓"
+                      : "Add to Cart"}
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onBuyNow?.(selection)}
-                className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
-              >
-                Buy It Now
-              </button>
+                <button
+                  type="button"
+                  onClick={() => void handleBuyNowClick()}
+                  disabled={cartFeedback === "adding"}
+                  className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-60 font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+                >
+                  Buy It Now
+                </button>
+              </div>
+
+              {cartFeedback === "added" && (
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#EFECE4] border border-black/20">
+                  <span className="font-mono text-xs uppercase tracking-wider text-black">
+                    Added {quantity} × {product.name} to cart
+                  </span>
+                  <Link
+                    href="/cart"
+                    className="font-bebas text-lg uppercase tracking-wider underline underline-offset-4 text-black shrink-0"
+                  >
+                    View Cart →
+                  </Link>
+                </div>
+              )}
+
+              {cartFeedback === "error" && (
+                <p
+                  role="alert"
+                  className="font-mono text-xs uppercase tracking-wider text-black bg-[#EFECE4] border border-black/30 rounded-xl px-4 py-2.5"
+                >
+                  Could not add item to cart. Please try again.
+                </p>
+              )}
             </div>
           </div>
         </div>

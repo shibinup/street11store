@@ -11,6 +11,7 @@ import {
   UserIcon,
 } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useCart } from "@/app/components/CartProvider";
 
 interface NavItem {
   id: number;
@@ -76,6 +77,7 @@ export default function UserNavbar() {
     logout,
     clearAuthError,
   } = useAuth();
+  const { totalItems: cartCount } = useCart();
 
   const isOpen = openForPath === pathname;
   const isAccountOpen = accountOpenForPath === pathname;
@@ -243,7 +245,7 @@ export default function UserNavbar() {
             <Link
               href="/cart"
               className="px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-lg border border-black/15 bg-[#FAF9F6] text-black hover:border-black hover:bg-[#EFECE4] transition-all flex items-center gap-2 group relative shadow-xs"
-              aria-label="View shopping cart"
+              aria-label={`View shopping cart (${cartCount} items)`}
             >
               <CartIcon className="w-5 h-5 text-black group-hover:scale-110 transition-transform" />
 
@@ -251,7 +253,13 @@ export default function UserNavbar() {
                 Cart
               </span>
 
-              <span className="w-2 h-2 rounded-full bg-black" />
+              {cartCount > 0 ? (
+                <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-black text-[#FAF9F6] font-mono text-[10px] font-bold flex items-center justify-center leading-none">
+                  {cartCount > 99 ? "99+" : cartCount}
+                </span>
+              ) : (
+                <span className="w-2 h-2 rounded-full bg-black/30" />
+              )}
             </Link>
           </div>
         </div>
