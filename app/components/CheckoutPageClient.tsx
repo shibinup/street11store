@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import Script from "next/script";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useCart } from "@/app/components/CartProvider";
 import {
@@ -15,12 +16,105 @@ import {
 } from "@/app/components/icons";
 import {
   calculateShippingFee,
+  clearBuyNowSnapshot,
   getShippingTierLabel,
   readBuyNowSnapshot,
   STORE_WHATSAPP_NUMBER,
 } from "@/app/lib/checkoutUtils";
 import { MAX_CART_ITEM_QTY, sanitizeProductId } from "@/app/types/cart";
+import {
+  parsePhoneNumber,
+  type CreateRazorpayOrderResponse,
+  type VerifyRazorpayPaymentResponse,
+} from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
+
+interface RazorpayHandlerResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayFailureResponse {
+  error?: {
+    code?: string;
+    description?: string;
+    reason?: string;
+  };
+}
+
+interface RazorpayCheckoutOptions {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+  notes?: Record<string, string>;
+  theme?: {
+    color?: string;
+  };
+  modal?: {
+    ondismiss?: () => void;
+    escape?: boolean;
+    backdropclose?: boolean;
+  };
+  handler: (response: RazorpayHandlerResponse) => void | Promise<void>;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (
+    event: "payment.failed",
+    handler: (response: RazorpayFailureResponse) => void
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
+  }
+}
+
+type PaymentPhase =
+  | "idle"
+  | "creating_order"
+  | "awaiting_payment"
+  | "verifying"
+  | "succeeded";
+
+async function ensureRazorpayScriptLoaded(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (typeof window.Razorpay === "function") return true;
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+
+    const onLoad = () => resolve(typeof window.Razorpay === "function");
+    const onError = () => resolve(false);
+
+    if (existing) {
+      existing.addEventListener("load", onLoad, { once: true });
+      existing.addEventListener("error", onError, { once: true });
+      setTimeout(() => resolve(typeof window.Razorpay === "function"), 5000);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = onLoad;
+    script.onerror = onError;
+    document.body.appendChild(script);
+  });
+}
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
@@ -63,6 +157,7 @@ interface CheckoutFormState {
   city: string;
   state: string;
   whatsapp: string;
+  phone: string;
 }
 
 type FormErrors = Partial<Record<keyof CheckoutFormState, string>>;
@@ -91,8 +186,10 @@ export default function CheckoutPageClient() {
     productsById,
     isLoading: isCartLoading,
     isLoadingProducts,
+    isMutating: isCartMutating,
     uniqueCount,
     ensureProductsLoaded,
+    clearCart,
   } = useCart();
 
   const rawMode = searchParams.get("mode");
@@ -122,10 +219,25 @@ export default function CheckoutPageClient() {
     city: "",
     state: "",
     whatsapp: "",
+    phone: "",
   });
   const [errors, setErrors] = useState<FormErrors>({});
-  const [indiaOrderModalOpen, setIndiaOrderModalOpen] = useState(false);
   const [lastWhatsappUrl, setLastWhatsappUrl] = useState<string | null>(null);
+  const [paymentPhase, setPaymentPhase] = useState<PaymentPhase>("idle");
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [confirmedOrder, setConfirmedOrder] = useState<{
+    receipt: VerifyRazorpayPaymentResponse;
+    delivery: {
+      name: string;
+      whatsapp: string;
+      phone?: string | null;
+      address: string;
+      city: string;
+      state: string;
+      pincode: string;
+      country: string;
+    };
+  } | null>(null);
 
   // Keep buyNowQty synced if URL params change
   useEffect(() => {
@@ -138,12 +250,20 @@ export default function CheckoutPageClient() {
     }
   }, [buyNowInitialSize]);
 
-  // Pre-fill customer name from signed-in Google account when available
+  // Pre-fill customer name and phone from signed-in Firebase account when available
   useEffect(() => {
-    if (user?.displayName) {
-      setForm((prev) =>
-        prev.name.trim() === "" ? { ...prev, name: user.displayName || "" } : prev
-      );
+    if (user?.displayName || user?.phoneNumber) {
+      setForm((prev) => ({
+        ...prev,
+        name:
+          prev.name.trim() === "" && user.displayName
+            ? user.displayName
+            : prev.name,
+        phone:
+          prev.phone.trim() === "" && user.phoneNumber
+            ? user.phoneNumber
+            : prev.phone,
+      }));
     }
   }, [user]);
 
@@ -240,16 +360,6 @@ export default function CheckoutPageClient() {
       cancelled = true;
     };
   }, [isBuyNowMode, buyNowProductId, buyNowInitialSize, productsById]);
-
-  // Close India order modal on Escape
-  useEffect(() => {
-    if (!indiaOrderModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIndiaOrderModalOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [indiaOrderModalOpen]);
 
   // Build checkout line items depending on mode (Buy Now = single product, Cart = all cart products)
   const checkoutItems: CheckoutLineItem[] = useMemo(() => {
@@ -352,9 +462,20 @@ export default function CheckoutPageClient() {
       nextErrors.state = "Please enter your state / province.";
     }
 
-    const digits = form.whatsapp.replace(/\D/g, "");
-    if (digits.length < 7 || digits.length > 15) {
-      nextErrors.whatsapp = "Enter a valid WhatsApp number (7–15 digits).";
+    const whatsappParsed = parsePhoneNumber(form.whatsapp, {
+      required: true,
+      label: "WhatsApp number",
+    });
+    if (!whatsappParsed.ok) {
+      nextErrors.whatsapp = whatsappParsed.error;
+    }
+
+    const phoneParsed = parsePhoneNumber(form.phone, {
+      required: false,
+      label: "phone number",
+    });
+    if (!phoneParsed.ok) {
+      nextErrors.phone = phoneParsed.error;
     }
 
     setErrors(nextErrors);
@@ -408,6 +529,7 @@ export default function CheckoutPageClient() {
         "Delivery Details:",
         `Name: ${form.name.trim()}`,
         `WhatsApp: ${form.whatsapp.trim()}`,
+        ...(form.phone.trim() ? [`Phone: ${form.phone.trim()}`] : []),
         `Address: ${form.address.trim()}`,
         `City: ${form.city.trim()}`,
         `State: ${form.state.trim()}`,
@@ -428,9 +550,194 @@ export default function CheckoutPageClient() {
     ]
   );
 
-  const handlePayNowClick = () => {
+  const handlePayNowClick = async () => {
+    if (paymentPhase !== "idle" || isCartMutating) return;
     if (!validateForm()) return;
-    setIndiaOrderModalOpen(true);
+
+    setPaymentError(null);
+    setPaymentPhase("creating_order");
+
+    try {
+      const scriptReady = await ensureRazorpayScriptLoaded();
+      if (!scriptReady || typeof window.Razorpay !== "function") {
+        throw new Error(
+          "Unable to load Razorpay payment gateway. Please check your connection and try again."
+        );
+      }
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      };
+
+      if (user) {
+        const idToken = await user.getIdToken();
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+
+      const deliverySnapshot = {
+        name: form.name.trim(),
+        whatsapp: form.whatsapp.trim(),
+        phone: form.phone.trim() || null,
+        address: form.address.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        pincode: form.pincode.trim(),
+        country: "India",
+      };
+
+      const createPayload = isBuyNowMode
+        ? {
+            mode: "buy-now" as const,
+            customer: deliverySnapshot,
+            buyNow: {
+              productId: buyNowProduct?.id,
+              quantity: buyNowQty,
+              size: buyNowSize || undefined,
+            },
+          }
+        : {
+            mode: "cart" as const,
+            customer: deliverySnapshot,
+            items: checkoutItems.map((item) => ({
+              productId: item.product.id,
+              quantity: item.quantity,
+              size: item.size || undefined,
+            })),
+          };
+
+      const createRes = await fetch("/api/razorpay/create-order", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(createPayload),
+      });
+
+      const createBody = (await createRes
+        .json()
+        .catch(() => null)) as CreateRazorpayOrderResponse | null;
+
+      if (
+        !createRes.ok ||
+        !createBody?.success ||
+        !createBody.keyId ||
+        !createBody.razorpayOrderId ||
+        !createBody.amountPaise
+      ) {
+        throw new Error(
+          createBody?.error || "Could not create Razorpay payment order."
+        );
+      }
+
+      setPaymentPhase("awaiting_payment");
+
+      const rzp = new window.Razorpay({
+        key: createBody.keyId,
+        amount: createBody.amountPaise,
+        currency: createBody.currency ?? "INR",
+        name: "Street 11 Store",
+        description: isBuyNowMode
+          ? `Buy Now Order • ${createBody.orderNumber ?? ""}`
+          : `Cart Order • ${createBody.orderNumber ?? ""}`,
+        order_id: createBody.razorpayOrderId,
+        prefill: {
+          name: createBody.customer?.name || deliverySnapshot.name,
+          contact: createBody.customer?.whatsapp || deliverySnapshot.whatsapp,
+          email: createBody.customer?.email || undefined,
+        },
+        notes: {
+          orderNumber: createBody.orderNumber ?? "",
+          mode: isBuyNowMode ? "buy-now" : "cart",
+          ...(createBody.customer?.phone || deliverySnapshot.phone
+            ? { phone: createBody.customer?.phone || deliverySnapshot.phone || "" }
+            : {}),
+        },
+        theme: {
+          color: "#000000",
+        },
+        modal: {
+          escape: true,
+          backdropclose: false,
+          ondismiss: () => {
+            setPaymentPhase((prev) =>
+              prev === "awaiting_payment" ? "idle" : prev
+            );
+          },
+        },
+        handler: async (rzpResponse) => {
+          setPaymentPhase("verifying");
+          setPaymentError(null);
+
+          try {
+            const verifyRes = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({
+                razorpay_order_id: rzpResponse.razorpay_order_id,
+                razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                razorpay_signature: rzpResponse.razorpay_signature,
+                phone: deliverySnapshot.phone,
+              }),
+            });
+
+            const verifyBody = (await verifyRes
+              .json()
+              .catch(() => null)) as VerifyRazorpayPaymentResponse | null;
+
+            if (!verifyRes.ok || !verifyBody?.success) {
+              throw new Error(
+                verifyBody?.error ||
+                  "Payment received, but verification failed. If money was debited, our webhook will confirm your order shortly."
+              );
+            }
+
+            setConfirmedOrder({
+              receipt: verifyBody,
+              delivery: {
+                ...deliverySnapshot,
+                phone:
+                  deliverySnapshot.phone ?? verifyBody.customer?.phone ?? null,
+              },
+            });
+
+            if (verifyBody.clearClientCart) {
+              await clearCart({ skipRemote: true });
+            } else if (isBuyNowMode) {
+              clearBuyNowSnapshot();
+            }
+
+            setPaymentPhase("succeeded");
+          } catch (verifyErr) {
+            setPaymentError(
+              verifyErr instanceof Error
+                ? verifyErr.message
+                : "Payment verification failed. Please contact support."
+            );
+            setPaymentPhase("idle");
+          }
+        },
+      });
+
+      rzp.on("payment.failed", (failure) => {
+        const reason =
+          failure.error?.description ||
+          failure.error?.reason ||
+          "Payment failed. Please try another payment method.";
+        setPaymentError(reason);
+        setPaymentPhase("idle");
+      });
+
+      rzp.open();
+    } catch (err) {
+      setPaymentError(
+        err instanceof Error
+          ? err.message
+          : "Unable to initiate Razorpay payment. Please try again."
+      );
+      setPaymentPhase("idle");
+    }
   };
 
   const handleInternationalDmClick = () => {
@@ -445,6 +752,10 @@ export default function CheckoutPageClient() {
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-black">
+      <Script
+        src="https://checkout.razorpay.com/v1/checkout.js"
+        strategy="afterInteractive"
+      />
       {/* HEADER BAND */}
       <section className="border-b border-black/15 bg-[#EFECE4]/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11">
@@ -496,7 +807,138 @@ export default function CheckoutPageClient() {
 
       {/* MAIN CHECKOUT WORKSPACE */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-12">
-        {isLoadingItems ? (
+        {confirmedOrder ? (
+          <div className="max-w-3xl mx-auto rounded-2xl bg-white border-2 border-black p-6 sm:p-10 shadow-editorial space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-black/15">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-black text-[#FAF9F6] flex items-center justify-center shrink-0">
+                  <CheckIcon className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#EFECE4] border border-black/15 font-mono text-[10px] font-bold uppercase tracking-widest text-black mb-1">
+                    Payment Successful • Paid
+                  </span>
+                  <h2 className="font-bebas text-4xl sm:text-5xl uppercase tracking-wide text-black leading-none">
+                    Order Confirmed
+                  </h2>
+                </div>
+              </div>
+
+              <div className="text-left sm:text-right font-mono text-xs space-y-1">
+                <p className="font-bold text-black">
+                  Order: {confirmedOrder.receipt.orderNumber}
+                </p>
+                {confirmedOrder.receipt.razorpayPaymentId && (
+                  <p className="text-black/60">
+                    Payment ID: {confirmedOrder.receipt.razorpayPaymentId}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#EFECE4] border border-black/20 p-4 space-y-1.5">
+              <p className="font-bebas text-2xl uppercase tracking-wide text-black leading-none">
+                Thank you for choosing Street 11 Store!
+              </p>
+              <p className="text-xs sm:text-sm text-black/80 leading-relaxed">
+                Your order is successful and confirmed. Your WhatsApp number{" "}
+                <span className="font-mono font-bold text-black">
+                  {confirmedOrder.delivery.whatsapp}
+                </span>{" "}
+                has been saved with your order. Tracking details will be sent
+                soon.
+              </p>
+            </div>
+
+            {confirmedOrder.receipt.items &&
+              confirmedOrder.receipt.items.length > 0 && (
+                <div className="rounded-xl bg-[#F7F5F0] border border-black/15 p-4 space-y-2.5">
+                  <h3 className="font-bebas text-2xl uppercase tracking-wider text-black">
+                    Ordered Items
+                  </h3>
+                  <div className="space-y-2">
+                    {confirmedOrder.receipt.items.map((item, idx) => (
+                      <div
+                        key={`${item.productId}-${idx}`}
+                        className="flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span className="font-bebas text-xl uppercase tracking-wide text-black truncate">
+                          {item.quantity}× {item.name}
+                          {item.size ? ` (${item.size})` : ""}
+                        </span>
+                        <span className="font-bebas text-xl text-black shrink-0">
+                          ₹{item.lineTotal.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-2.5 border-t border-black/15 space-y-1 text-xs font-mono text-black/75">
+                    <div className="flex justify-between">
+                      <span>Subtotal</span>
+                      <span>
+                        ₹
+                        {(confirmedOrder.receipt.subtotal ?? 0).toLocaleString(
+                          "en-IN"
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shipping</span>
+                      <span>
+                        ₹
+                        {(
+                          confirmedOrder.receipt.shippingFee ?? 0
+                        ).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-1.5 border-t border-black/10 font-bold text-sm text-black">
+                      <span>Total Paid</span>
+                      <span>
+                        ₹
+                        {(
+                          confirmedOrder.receipt.totalAmount ?? 0
+                        ).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            <div className="rounded-xl bg-white border border-black/15 p-4 text-xs font-mono space-y-1 text-black/80">
+              <p>
+                <span className="font-bold text-black">Deliver to:</span>{" "}
+                {confirmedOrder.delivery.name} (WhatsApp:{" "}
+                {confirmedOrder.delivery.whatsapp}
+                {confirmedOrder.delivery.phone
+                  ? ` • Phone: ${confirmedOrder.delivery.phone}`
+                  : ""}
+                )
+              </p>
+              <p>
+                {confirmedOrder.delivery.address},{" "}
+                {confirmedOrder.delivery.city}, {confirmedOrder.delivery.state}{" "}
+                — {confirmedOrder.delivery.pincode},{" "}
+                {confirmedOrder.delivery.country}
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              <Link
+                href="/shop"
+                className="flex-1 py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-2xl uppercase tracking-wider text-center transition-all flex items-center justify-center gap-2"
+              >
+                <span>Continue Shopping</span>
+                <ArrowIcon className="w-5 h-5" />
+              </Link>
+              <Link
+                href="/tracking"
+                className="flex-1 py-3.5 px-6 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] font-bebas text-2xl uppercase tracking-wider text-center transition-all flex items-center justify-center"
+              >
+                Delivery &amp; Tracking Info
+              </Link>
+            </div>
+          </div>
+        ) : isLoadingItems ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start animate-pulse">
             <div className="lg:col-span-7 rounded-2xl bg-white border border-black/15 p-6 space-y-4">
               <div className="h-8 w-56 rounded bg-[#EFECE4]" />
@@ -572,36 +1014,37 @@ export default function CheckoutPageClient() {
                 </div>
 
                 <div className="space-y-4">
-                  {/* NAME & WHATSAPP NUMBER */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label
-                        htmlFor="checkout-name"
-                        className="block font-bebas text-lg uppercase tracking-wider text-black mb-1"
-                      >
-                        Full Name *
-                      </label>
-                      <input
-                        id="checkout-name"
-                        type="text"
-                        autoComplete="name"
-                        value={form.name}
-                        onChange={(e) => updateField("name", e.target.value)}
-                        placeholder="e.g. Arjun Nair"
-                        aria-invalid={Boolean(errors.name)}
-                        className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
-                          errors.name
-                            ? "border-red-600 focus:border-red-600"
-                            : "border-black/20 focus:border-black"
-                        }`}
-                      />
-                      {errors.name && (
-                        <p className="mt-1 text-xs font-mono text-red-700">
-                          {errors.name}
-                        </p>
-                      )}
-                    </div>
+                  {/* FULL NAME */}
+                  <div>
+                    <label
+                      htmlFor="checkout-name"
+                      className="block font-bebas text-lg uppercase tracking-wider text-black mb-1"
+                    >
+                      Full Name *
+                    </label>
+                    <input
+                      id="checkout-name"
+                      type="text"
+                      autoComplete="name"
+                      value={form.name}
+                      onChange={(e) => updateField("name", e.target.value)}
+                      placeholder="e.g. Arjun Nair"
+                      aria-invalid={Boolean(errors.name)}
+                      className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
+                        errors.name
+                          ? "border-red-600 focus:border-red-600"
+                          : "border-black/20 focus:border-black"
+                      }`}
+                    />
+                    {errors.name && (
+                      <p className="mt-1 text-xs font-mono text-red-700">
+                        {errors.name}
+                      </p>
+                    )}
+                  </div>
 
+                  {/* WHATSAPP NUMBER & OPTIONAL PHONE NUMBER */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label
                         htmlFor="checkout-whatsapp"
@@ -627,6 +1070,38 @@ export default function CheckoutPageClient() {
                       {errors.whatsapp && (
                         <p className="mt-1 text-xs font-mono text-red-700">
                           {errors.whatsapp}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="checkout-phone"
+                        className="block font-bebas text-lg uppercase tracking-wider text-black mb-1"
+                      >
+                        Phone Number{" "}
+                        <span className="font-mono text-[11px] font-normal normal-case tracking-normal text-black/55">
+                          (Optional)
+                        </span>
+                      </label>
+                      <input
+                        id="checkout-phone"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel-national"
+                        value={form.phone}
+                        onChange={(e) => updateField("phone", e.target.value)}
+                        placeholder="Alternate contact number"
+                        aria-invalid={Boolean(errors.phone)}
+                        className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
+                          errors.phone
+                            ? "border-red-600 focus:border-red-600"
+                            : "border-black/20 focus:border-black"
+                        }`}
+                      />
+                      {errors.phone && (
+                        <p className="mt-1 text-xs font-mono text-red-700">
+                          {errors.phone}
                         </p>
                       )}
                     </div>
@@ -970,18 +1445,44 @@ export default function CheckoutPageClient() {
                 {/* ACTION BUTTON: INDIA PAY NOW VS INTERNATIONAL WHATSAPP DM */}
                 {isIndia ? (
                   <div className="space-y-2.5 pt-1">
+                    {paymentError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs font-mono text-red-800 flex items-start justify-between gap-2"
+                      >
+                        <span>{paymentError}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentError(null)}
+                          aria-label="Dismiss payment error"
+                          className="shrink-0 text-red-700 hover:text-red-900 cursor-pointer"
+                        >
+                          <CloseIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       type="button"
-                      onClick={handlePayNowClick}
-                      className="w-full py-4 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+                      onClick={() => void handlePayNowClick()}
+                      disabled={paymentPhase !== "idle" || isCartMutating}
+                      className="w-full py-4 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                     >
                       <span>
-                        Pay Now • ₹{grandTotal.toLocaleString("en-IN")}
+                        {paymentPhase === "creating_order"
+                          ? "Preparing Secure Checkout..."
+                          : paymentPhase === "awaiting_payment"
+                            ? "Complete Payment in Razorpay..."
+                            : paymentPhase === "verifying"
+                              ? "Verifying Payment..."
+                              : `Pay Now • ₹${grandTotal.toLocaleString("en-IN")}`}
                       </span>
-                      <ArrowIcon className="w-5 h-5" />
+                      {paymentPhase === "idle" && (
+                        <ArrowIcon className="w-5 h-5" />
+                      )}
                     </button>
                     <p className="text-[11px] font-mono text-center text-black/60">
-                      Domestic India checkout • Online Payment
+                      Secured by Razorpay • UPI, Cards, NetBanking &amp; Wallets
                     </p>
                   </div>
                 ) : (
@@ -1035,114 +1536,6 @@ export default function CheckoutPageClient() {
           </div>
         )}
       </section>
-
-      {/* INDIA ORDER READY / PAYMENT CONFIRMATION MODAL */}
-      {indiaOrderModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="India Order Confirmation"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          onClick={() => setIndiaOrderModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-[#FAF9F6] border-2 border-black shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-black/15">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-black text-[#FAF9F6] flex items-center justify-center">
-                  <CheckIcon className="w-4 h-4" />
-                </div>
-                <h2 className="font-bebas text-3xl uppercase tracking-wide text-black leading-none">
-                  Order Details Ready
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIndiaOrderModalOpen(false)}
-                aria-label="Close modal"
-                className="w-9 h-9 rounded-full border-2 border-black flex items-center justify-center hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
-              >
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
-              <div className="rounded-xl bg-[#EFECE4] border border-black/15 p-3.5 space-y-2">
-                {checkoutItems.map((item) => (
-                  <div
-                    key={item.product.id}
-                    className="flex items-center justify-between gap-3 text-sm"
-                  >
-                    <span className="font-bebas text-xl uppercase tracking-wide text-black truncate">
-                      {item.quantity}× {item.product.name}
-                      {item.size ? ` (${item.size})` : ""}
-                    </span>
-                    <span className="font-bebas text-xl text-black shrink-0">
-                      ₹
-                      {(item.product.price * item.quantity).toLocaleString(
-                        "en-IN"
-                      )}
-                    </span>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between gap-3 pt-2 border-t border-black/10 text-xs font-mono">
-                  <span>Shipping ({shippingTierLabel})</span>
-                  <span>₹{shippingFee.toLocaleString("en-IN")}</span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-white border border-black/15 p-3.5 text-xs font-mono space-y-1 text-black/80">
-                <p>
-                  <span className="font-bold text-black">Deliver to:</span>{" "}
-                  {form.name.trim()} ({form.whatsapp.trim()})
-                </p>
-                <p>
-                  {form.address.trim()}, {form.city.trim()}, {form.state.trim()}{" "}
-                  — {form.pincode.trim()}, India
-                </p>
-              </div>
-
-              <div className="flex items-baseline justify-between border-t border-black/15 pt-3">
-                <span className="font-bebas text-2xl uppercase tracking-wider text-black">
-                  Total Payable
-                </span>
-                <span className="font-bebas text-4xl text-black leading-none">
-                  ₹{grandTotal.toLocaleString("en-IN")}
-                </span>
-              </div>
-
-              <p className="text-xs text-black/70 leading-relaxed">
-                Your delivery details and shipping tier are verified. Confirm
-                this order directly on WhatsApp for instant UPI / payment link
-                processing.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <a
-                  href={`https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                    buildWhatsappMessage("india")
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-3 px-4 rounded-xl bg-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-xl uppercase tracking-wider text-center transition-all flex items-center justify-center gap-2"
-                >
-                  <WhatsAppIcon className="w-4 h-4" />
-                  <span>Pay via WhatsApp UPI</span>
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setIndiaOrderModalOpen(false)}
-                  className="py-3 px-4 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] font-bebas text-xl uppercase tracking-wider transition-all cursor-pointer"
-                >
-                  Edit Details
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

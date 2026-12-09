@@ -72,3 +72,12 @@ export function readBuyNowSnapshot(): BuyNowSnapshot | null {
     return null;
   }
 }
+
+export function clearBuyNowSnapshot(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
+  } catch {
+    // Ignore sessionStorage errors in restricted browser modes
+  }
+}

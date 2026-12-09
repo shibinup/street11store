@@ -42,7 +42,7 @@ interface CartContextValue {
   addToCart: (product: ShopProduct | string, quantity?: number) => Promise<boolean>;
   updateQuantity: (productId: string, quantity: number) => Promise<void>;
   removeItem: (productId: string) => Promise<void>;
-  clearCart: () => Promise<void>;
+  clearCart: (options?: { skipRemote?: boolean }) => Promise<void>;
   ensureProductsLoaded: () => Promise<void>;
   refreshCart: () => Promise<void>;
   clearError: () => void;
@@ -514,47 +514,55 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [user, queryClient]
   );
 
-  const clearCart = useCallback(async () => {
-    setError(null);
+  const clearCart = useCallback(
+    async (options?: { skipRemote?: boolean }) => {
+      setError(null);
 
-    qtyDebounceRef.current.forEach(({ timer }) => clearTimeout(timer));
-    qtyDebounceRef.current.clear();
+      qtyDebounceRef.current.forEach(({ timer }) => clearTimeout(timer));
+      qtyDebounceRef.current.clear();
 
-    if (!user) {
-      setGuestItems({});
-      clearGuestCart();
-      return;
-    }
-
-    const queryKey = getUserCartQueryKey(user.uid);
-    const previous = queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
-
-    queryClient.setQueryData(queryKey, {});
-    setPendingMutations((c) => c + 1);
-
-    try {
-      const idToken = await user.getIdToken();
-      const res = await fetch("/api/cart", {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${idToken}`,
-        },
-      });
-
-      const body = (await res
-        .json()
-        .catch(() => null)) as { success?: boolean; error?: string } | null;
-
-      if (!res.ok || !body?.success) {
-        throw new Error(body?.error || "Failed to clear cart.");
+      if (!user) {
+        setGuestItems({});
+        clearGuestCart();
+        return;
       }
-    } catch (err) {
-      queryClient.setQueryData(queryKey, previous);
-      setError(err instanceof Error ? err.message : "Failed to clear cart.");
-    } finally {
-      setPendingMutations((c) => Math.max(0, c - 1));
-    }
-  }, [user, queryClient]);
+
+      const queryKey = getUserCartQueryKey(user.uid);
+      const previous = queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
+
+      queryClient.setQueryData(queryKey, {});
+
+      if (options?.skipRemote) {
+        return;
+      }
+
+      setPendingMutations((c) => c + 1);
+
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch("/api/cart", {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${idToken}`,
+          },
+        });
+
+        const body = (await res
+          .json()
+          .catch(() => null)) as { success?: boolean; error?: string } | null;
+
+        if (!res.ok || !body?.success) {
+          throw new Error(body?.error || "Failed to clear cart.");
+        }
+      } catch (err) {
+        queryClient.setQueryData(queryKey, previous);
+        setError(err instanceof Error ? err.message : "Failed to clear cart.");
+      } finally {
+        setPendingMutations((c) => Math.max(0, c - 1));
+      }
+    },
+    [user, queryClient]
+  );
 
   const refreshCart = useCallback(async () => {
     setError(null);

@@ -1,0 +1,205 @@
+export type CheckoutMode = "buy-now" | "cart";
+
+export type OrderPaymentStatus = "created" | "paid" | "failed" | "refunded";
+
+export type OrderFulfillmentStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "processing"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+export const VALID_PRODUCT_SIZES = ["S", "M", "L", "XL", "2XL"] as const;
+export type ProductSize = (typeof VALID_PRODUCT_SIZES)[number];
+
+export interface OrderCustomerDetails {
+  name: string;
+  address: string;
+  pincode: string;
+  country: string;
+  city: string;
+  state: string;
+  whatsapp: string;
+  whatsappE164: string;
+  phone?: string | null;
+  phoneE164?: string | null;
+  email?: string | null;
+}
+
+export interface OrderLineItem {
+  productId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  size?: string | null;
+  customizationMethod: string;
+  sleeveVariant?: string | null;
+  imageUrl?: string | null;
+}
+
+export interface OrderDocument {
+  orderNumber: string;
+  razorpayOrderId: string;
+  razorpayPaymentId?: string | null;
+  razorpayContact?: string | null;
+  paymentMethod?: string | null;
+  mode: CheckoutMode;
+  uid?: string | null;
+  isGuest: boolean;
+  status: OrderPaymentStatus;
+  fulfillmentStatus: OrderFulfillmentStatus;
+  currency: "INR";
+  subtotal: number;
+  shippingFee: number;
+  totalAmount: number;
+  amountPaise: number;
+  paidAmountPaise?: number | null;
+  paidAmount?: number | null;
+  amountVerified?: boolean;
+  totalQuantity: number;
+  items: OrderLineItem[];
+  phone?: string | null;
+  phoneE164?: string | null;
+  customer: OrderCustomerDetails;
+  cartCleared: boolean;
+  verifiedVia?: "verify_endpoint" | "webhook" | null;
+  failureReason?: string | null;
+  createdAt: unknown;
+  updatedAt: unknown;
+  paidAt?: unknown;
+}
+
+export interface CreateOrderItemInput {
+  productId: string;
+  quantity: number;
+  size?: string;
+}
+
+export interface CreateRazorpayOrderResponse {
+  success: boolean;
+  keyId?: string;
+  razorpayOrderId?: string;
+  orderNumber?: string;
+  amountPaise?: number;
+  currency?: "INR";
+  subtotal?: number;
+  shippingFee?: number;
+  totalAmount?: number;
+  totalQuantity?: number;
+  customer?: {
+    name: string;
+    whatsapp: string;
+    phone?: string | null;
+    email?: string | null;
+  };
+  error?: string;
+}
+
+export interface VerifyRazorpayPaymentResponse {
+  success: boolean;
+  orderId?: string;
+  orderNumber?: string;
+  razorpayPaymentId?: string;
+  status?: OrderPaymentStatus;
+  mode?: CheckoutMode;
+  clearClientCart?: boolean;
+  subtotal?: number;
+  shippingFee?: number;
+  totalAmount?: number;
+  totalQuantity?: number;
+  items?: OrderLineItem[];
+  customer?: {
+    name: string;
+    whatsapp: string;
+    phone?: string | null;
+    email?: string | null;
+  };
+  error?: string;
+}
+
+export function sanitizeOrderSize(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const normalized = raw.trim().toUpperCase();
+  if ((VALID_PRODUCT_SIZES as readonly string[]).includes(normalized)) {
+    return normalized;
+  }
+  return undefined;
+}
+
+/**
+ * Normalizes a user-supplied WhatsApp number into digits-only E.164 (without leading `+`).
+ * - 10-digit Indian mobile numbers starting with 6-9 automatically get `91` prepended.
+ * - Numbers starting with `0` followed by 10 digits are normalized to `91` + 10 digits.
+ */
+export function normalizeWhatsAppDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
+    return `91${digits}`;
+  }
+  if (digits.length === 11 && digits.startsWith("0") && /^0[6-9]\d{9}$/.test(digits)) {
+    return `91${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+export function formatE164WithPlus(digits: string): string {
+  const clean = digits.replace(/\D/g, "");
+  return clean ? `+${clean}` : "";
+}
+
+export type ParsedPhoneResult =
+  | { ok: true; value: string | null; e164: string | null }
+  | { ok: false; error: string };
+
+/**
+ * Validates and normalizes a required or optional phone/WhatsApp number (7–15 digits).
+ */
+export function parsePhoneNumber(
+  raw: unknown,
+  options: { required: boolean; label: string }
+): ParsedPhoneResult {
+  if (raw === undefined || raw === null) {
+    if (options.required) {
+      return {
+        ok: false,
+        error: `Please enter a valid ${options.label} (7–15 digits).`,
+      };
+    }
+    return { ok: true, value: null, e164: null };
+  }
+
+  if (typeof raw !== "string") {
+    return {
+      ok: false,
+      error: `Please enter a valid ${options.label} (7–15 digits).`,
+    };
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    if (options.required) {
+      return {
+        ok: false,
+        error: `Please enter a valid ${options.label} (7–15 digits).`,
+      };
+    }
+    return { ok: true, value: null, e164: null };
+  }
+
+  const rawDigits = trimmed.replace(/\D/g, "");
+  if (rawDigits.length < 7 || rawDigits.length > 15) {
+    return {
+      ok: false,
+      error: `Please enter a valid ${options.label} (7–15 digits).`,
+    };
+  }
+
+  const normalizedDigits = normalizeWhatsAppDigits(trimmed);
+  return {
+    ok: true,
+    value: trimmed,
+    e164: formatE164WithPlus(normalizedDigits),
+  };
+}
