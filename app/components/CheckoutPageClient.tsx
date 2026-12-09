@@ -471,7 +471,7 @@ export default function CheckoutPageClient() {
     }
 
     const phoneParsed = parsePhoneNumber(form.phone, {
-      required: false,
+      required: true,
       label: "phone number",
     });
     if (!phoneParsed.ok) {
@@ -578,7 +578,7 @@ export default function CheckoutPageClient() {
       const deliverySnapshot = {
         name: form.name.trim(),
         whatsapp: form.whatsapp.trim(),
-        phone: form.phone.trim() || null,
+        phone: form.phone.trim(),
         address: form.address.trim(),
         city: form.city.trim(),
         state: form.state.trim(),
@@ -1079,10 +1079,7 @@ export default function CheckoutPageClient() {
                         htmlFor="checkout-phone"
                         className="block font-bebas text-lg uppercase tracking-wider text-black mb-1"
                       >
-                        Phone Number{" "}
-                        <span className="font-mono text-[11px] font-normal normal-case tracking-normal text-black/55">
-                          (Optional)
-                        </span>
+                        Phone Number *
                       </label>
                       <input
                         id="checkout-phone"
@@ -1091,7 +1088,7 @@ export default function CheckoutPageClient() {
                         autoComplete="tel-national"
                         value={form.phone}
                         onChange={(e) => updateField("phone", e.target.value)}
-                        placeholder="Alternate contact number"
+                        placeholder="+91 98765 43210"
                         aria-invalid={Boolean(errors.phone)}
                         className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
                           errors.phone

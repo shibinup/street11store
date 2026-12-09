@@ -7,6 +7,7 @@ export type OrderFulfillmentStatus =
   | "confirmed"
   | "processing"
   | "shipped"
+  | "rejected"
   | "delivered"
   | "cancelled";
 
@@ -66,9 +67,51 @@ export interface OrderDocument {
   cartCleared: boolean;
   verifiedVia?: "verify_endpoint" | "webhook" | null;
   failureReason?: string | null;
+  shippedAt?: unknown;
+  rejectedAt?: unknown;
+  processedBy?: string | null;
+  trackingNote?: string | null;
+  rejectionReason?: string | null;
   createdAt: unknown;
   updatedAt: unknown;
   paidAt?: unknown;
+}
+
+export interface AdminOrderRecord {
+  id: string;
+  orderNumber: string;
+  razorpayOrderId: string;
+  razorpayPaymentId: string | null;
+  razorpayContact: string | null;
+  paymentMethod: string | null;
+  mode: CheckoutMode;
+  uid: string | null;
+  isGuest: boolean;
+  status: OrderPaymentStatus;
+  fulfillmentStatus: OrderFulfillmentStatus;
+  currency: "INR";
+  subtotal: number;
+  shippingFee: number;
+  totalAmount: number;
+  amountPaise: number;
+  paidAmountPaise: number | null;
+  paidAmount: number | null;
+  totalQuantity: number;
+  items: OrderLineItem[];
+  phone: string | null;
+  phoneE164: string | null;
+  customer: OrderCustomerDetails;
+  cartCleared: boolean;
+  verifiedVia: "verify_endpoint" | "webhook" | null;
+  failureReason: string | null;
+  processedBy: string | null;
+  trackingNote: string | null;
+  rejectionReason: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  paidAt: string | null;
+  shippedAt: string | null;
+  rejectedAt: string | null;
 }
 
 export interface CreateOrderItemInput {

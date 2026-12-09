@@ -125,13 +125,15 @@ export function validateIndiaCustomerPayload(
   }
 
   const phoneParsed = parsePhoneNumber(data.phone, {
-    required: false,
+    required: true,
     label: "phone number",
   });
-  if (!phoneParsed.ok) {
+  if (!phoneParsed.ok || !phoneParsed.value || !phoneParsed.e164) {
     return {
       ok: false,
-      error: phoneParsed.error,
+      error: phoneParsed.ok
+        ? "Please enter a valid phone number (7–15 digits)."
+        : phoneParsed.error,
     };
   }
 
@@ -418,6 +420,8 @@ export async function createPendingRazorpayOrder(params: {
     amountPaise: resolved.amountPaise,
     totalQuantity: resolved.totalQuantity,
     items: resolved.items,
+    phone: params.customer.phone ?? null,
+    phoneE164: params.customer.phoneE164 ?? null,
     customer: params.customer,
     cartCleared: false,
     verifiedVia: null,
@@ -492,11 +496,16 @@ export async function markOrderAsPaidAndFulfill(params: {
       );
     }
 
-    const shouldSetPhone = Boolean(params.phone && !order.customer?.phone);
+    const resolvedPhone =
+      order.customer?.phone ?? order.phone ?? params.phone ?? null;
+    const resolvedPhoneE164 =
+      order.customer?.phoneE164 ?? order.phoneE164 ?? params.phoneE164 ?? null;
+    const shouldSetCustomerPhone = Boolean(params.phone && !order.customer?.phone);
+    const shouldSetTopLevelPhone = Boolean(resolvedPhone && !order.phone);
     const shouldSetRazorpayContact = Boolean(
       params.razorpayContact && !order.razorpayContact
     );
-    const updatedCustomer: OrderCustomerDetails = shouldSetPhone
+    const updatedCustomer: OrderCustomerDetails = shouldSetCustomerPhone
       ? {
           ...order.customer,
           phone: params.phone ?? null,
@@ -537,9 +546,13 @@ export async function markOrderAsPaidAndFulfill(params: {
       if (!order.razorpayPaymentId && params.razorpayPaymentId) {
         updates.razorpayPaymentId = params.razorpayPaymentId;
       }
-      if (shouldSetPhone) {
+      if (shouldSetCustomerPhone) {
         updates["customer.phone"] = params.phone ?? null;
         updates["customer.phoneE164"] = params.phoneE164 ?? null;
+      }
+      if (shouldSetTopLevelPhone) {
+        updates.phone = resolvedPhone;
+        updates.phoneE164 = resolvedPhoneE164;
       }
       if (shouldSetRazorpayContact) {
         updates.razorpayContact = updatedRazorpayContact;
@@ -554,6 +567,8 @@ export async function markOrderAsPaidAndFulfill(params: {
         alreadyPaid: true,
         order: {
           ...order,
+          phone: resolvedPhone,
+          phoneE164: resolvedPhoneE164,
           customer: updatedCustomer,
           razorpayContact: updatedRazorpayContact,
           cartCleared: order.cartCleared || needsCartClear,
@@ -598,9 +613,13 @@ export async function markOrderAsPaidAndFulfill(params: {
     const firestoreUpdates: Record<string, unknown> = {
       ...updatedFields,
     };
-    if (shouldSetPhone) {
+    if (shouldSetCustomerPhone) {
       firestoreUpdates["customer.phone"] = params.phone ?? null;
       firestoreUpdates["customer.phoneE164"] = params.phoneE164 ?? null;
+    }
+    if (shouldSetTopLevelPhone) {
+      firestoreUpdates.phone = resolvedPhone;
+      firestoreUpdates.phoneE164 = resolvedPhoneE164;
     }
 
     tx.update(orderRef, firestoreUpdates);
@@ -608,6 +627,8 @@ export async function markOrderAsPaidAndFulfill(params: {
     const updatedOrder: OrderDocument = {
       ...order,
       ...updatedFields,
+      phone: resolvedPhone,
+      phoneE164: resolvedPhoneE164,
       customer: updatedCustomer,
     };
 
