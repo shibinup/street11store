@@ -5,8 +5,8 @@ import React from "react";
 import Link from "next/link";
 
 const CONTACT = {
-  whatsapp: "91974662994",
-  phone: "+91974662994",
+  whatsapp: "+91 974662994",
+  phone: "+91 974662994",
   email: "street11storemlp@gmail.com",
   address:
     "Street11 Store, KTMNA, Kavungal, Up Hill PO, MPM - 676505",

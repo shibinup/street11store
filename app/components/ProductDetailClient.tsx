@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/app/components/CartProvider";
+import { saveBuyNowSnapshot } from "@/app/lib/checkoutUtils";
 import type { ShopProduct } from "@/app/types/shop";
 
 const FALLBACK_IMG =
@@ -107,20 +108,26 @@ export default function ProductDetailClient({
     setCartFeedback(ok ? "added" : "error");
   }, [onAddToCart, selection, addToCart, product, quantity]);
 
-  const handleBuyNowClick = useCallback(async () => {
+  const handleBuyNowClick = useCallback(() => {
     if (onBuyNow) {
       onBuyNow(selection);
       return;
     }
 
-    setCartFeedback("adding");
-    const ok = await addToCart(product, quantity);
-    if (ok) {
-      router.push("/cart");
-    } else {
-      setCartFeedback("error");
-    }
-  }, [onBuyNow, selection, addToCart, product, quantity, router]);
+    saveBuyNowSnapshot({
+      product,
+      quantity,
+      size: selectedSize,
+    });
+
+    const params = new URLSearchParams({
+      mode: "buy-now",
+      productId: product.id,
+      qty: String(quantity),
+      size: selectedSize,
+    });
+    router.push(`/checkout?${params.toString()}`);
+  }, [onBuyNow, selection, product, quantity, selectedSize, router]);
 
   useEffect(() => {
     if (cartFeedback !== "added") return;
@@ -267,6 +274,16 @@ export default function ProductDetailClient({
               </h2>
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                {product.category && (
+                  <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
+                    <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
+                      Category
+                    </dt>
+                    <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
+                      {product.category}
+                    </dd>
+                  </div>
+                )}
 
                 <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
                   <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
@@ -397,9 +414,8 @@ export default function ProductDetailClient({
 
                 <button
                   type="button"
-                  onClick={() => void handleBuyNowClick()}
-                  disabled={cartFeedback === "adding"}
-                  className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-60 font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+                  onClick={handleBuyNowClick}
+                  className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
                 >
                   Buy It Now
                 </button>

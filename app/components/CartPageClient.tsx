@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useCart } from "@/app/components/CartProvider";
 import {
@@ -26,6 +27,7 @@ interface ResolvedCartEntry {
 }
 
 export default function CartPageClient() {
+  const router = useRouter();
   const { user, signInWithGoogle, isSigningIn } = useAuth();
   const {
     items,
@@ -46,7 +48,6 @@ export default function CartPageClient() {
   } = useCart();
 
   const [confirmClear, setConfirmClear] = useState(false);
-  const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
 
   // Resolve product details only for IDs missing from client cache
   useEffect(() => {
@@ -62,16 +63,6 @@ export default function CartPageClient() {
       setConfirmClear(false);
     }
   }, [uniqueCount]);
-
-  // Close checkout modal on Escape
-  useEffect(() => {
-    if (!checkoutModalOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCheckoutModalOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [checkoutModalOpen]);
 
   const entries: ResolvedCartEntry[] = useMemo(
     () =>
@@ -574,7 +565,7 @@ export default function CartPageClient() {
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => setCheckoutModalOpen(true)}
+                    onClick={() => router.push("/checkout?mode=cart")}
                     disabled={availableItemCount === 0}
                     className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                   >
@@ -610,99 +601,6 @@ export default function CartPageClient() {
           </div>
         )}
       </section>
-
-      {/* CHECKOUT SUMMARY MODAL */}
-      {checkoutModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Order Checkout Summary"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          onClick={() => setCheckoutModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-[#FAF9F6] border-2 border-black shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-black/15">
-              <h2 className="font-bebas text-3xl uppercase tracking-wide text-black leading-none">
-                Checkout Summary
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCheckoutModalOpen(false)}
-                aria-label="Close checkout summary"
-                className="w-9 h-9 rounded-full border-2 border-black flex items-center justify-center hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
-              >
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-              <div className="rounded-xl bg-[#EFECE4] border border-black/15 p-3.5 space-y-2">
-                {entries.map(({ productId, quantity, product }) =>
-                  product ? (
-                    <div
-                      key={productId}
-                      className="flex items-center justify-between gap-3 text-sm"
-                    >
-                      <span className="font-bebas text-xl uppercase tracking-wide text-black truncate">
-                        {quantity}× {product.name}
-                      </span>
-                      <span className="font-bebas text-xl text-black shrink-0">
-                        ₹{(product.price * quantity).toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  ) : null
-                )}
-              </div>
-
-              <div className="flex items-baseline justify-between border-t border-black/15 pt-3">
-                <span className="font-bebas text-2xl uppercase tracking-wider text-black">
-                  Total Payable
-                </span>
-                <span className="font-bebas text-4xl text-black leading-none">
-                  ₹{subtotal.toLocaleString("en-IN")}
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-sm text-black/75 leading-relaxed">
-                {isGuest
-                  ? "Tip: Sign in with Google to save this cart to your Street 11 account before placing your order."
-                  : `Your cart is securely synced under ${user?.email || "your account"}.`}{" "}
-                To complete custom kit confirmation or instant WhatsApp order
-                assistance, reach our team directly or continue browsing.
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <a
-                  href={`https://wa.me/919876543210?text=${encodeURIComponent(
-                    `Hi Street 11 Store! I want to place an order for:\n${entries
-                      .filter((e) => e.product)
-                      .map(
-                        (e) =>
-                          `- ${e.quantity}x ${e.product!.name} (₹${e.product!.price})`
-                      )
-                      .join("\n")}\nTotal: ₹${subtotal.toLocaleString("en-IN")}`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="py-3 px-4 rounded-xl bg-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-xl uppercase tracking-wider text-center transition-all"
-                >
-                  Confirm on WhatsApp
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setCheckoutModalOpen(false)}
-                  className="py-3 px-4 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] font-bebas text-xl uppercase tracking-wider transition-all cursor-pointer"
-                >
-                  Back to Cart
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
