@@ -1,6 +1,6 @@
 import type { ShopProduct } from "@/app/types/shop";
 
-export const STORE_WHATSAPP_NUMBER = "919746642994";
+export const STORE_WHATSAPP_NUMBER = "+91 9746642994";
 export const BUY_NOW_STORAGE_KEY = "street11_buy_now_item";
 
 export interface BuyNowSnapshot {
