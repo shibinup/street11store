@@ -417,7 +417,7 @@ export default function UserHomePage() {
           alt="Street 11 football kits"
           fill
           priority
-          quality={85}
+          quality={75}
           sizes="100vw"
           className="object-cover object-[50%_50%] md:object-[65%_50%] lg:object-[68%_50%]"
         />
