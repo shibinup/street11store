@@ -419,7 +419,7 @@ export default function UserHomePage() {
           priority
           quality={85}
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-[50%_50%] md:object-[65%_50%] lg:object-[68%_50%]"
         />
 
         {/* Legibility gradient: darker at the bottom and left, image stays visible */}
