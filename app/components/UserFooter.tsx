@@ -85,32 +85,7 @@ export default function UserFooter() {
                 </a>
               </li>
             </ul>
-          </div>
-
-          {/* NEWSLETTER / VIP DROP */}
-          <div>
-            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
-              VIP Locker Room
-            </h5>
-            <p className="text-xs text-black/75 mb-3 font-sans leading-relaxed">
-              Get notified for limited retro drops, flash sales, and new player
-              celebration kits.
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                aria-label="Email address for VIP updates"
-                className="bg-white border border-black/20 text-xs px-3 py-2.5 rounded-lg text-black placeholder:text-black/45 focus:outline-none focus:border-black flex-1 min-w-0 font-mono"
-              />
-              <button
-                type="button"
-                className="bg-black text-[#FAF9F6] px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-all font-mono cursor-pointer shrink-0"
-              >
-                Join
-              </button>
-            </div>
-          </div>
+          </div> 
         </div>
 
         {/* BOTTOM COPYRIGHT & LEGAL LINKS */}
