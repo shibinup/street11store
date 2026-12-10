@@ -122,13 +122,13 @@ export default function CartPageClient() {
                 <span className="w-2 h-2 rounded-full bg-black" />
                 <span>
                   {isGuest
-                    ? "Guest Cart • Browser Storage"
+                    ? "Guest Cart "
                     : `Synced Vault Cart • ${user?.email || "Signed In"}`}
                 </span>
               </div>
 
               <h1 className="font-bebas text-5xl sm:text-6xl lg:text-7xl uppercase tracking-wide text-black leading-[0.95]">
-                Your Matchday Cart
+                 Cart
               </h1>
 
               <p className="font-bebas text-xl sm:text-2xl tracking-wider uppercase text-black/75">
@@ -587,12 +587,6 @@ export default function CartPageClient() {
                     <TruckIcon className="w-4 h-4 shrink-0 text-black" />
                     <span className="font-mono text-[11px] uppercase tracking-wider">
                       Fast Dispatch Across India
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <ShieldIcon className="w-4 h-4 shrink-0 text-black" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider">
-                      7-Day Easy Sizing Exchange
                     </span>
                   </div>
                 </div>
