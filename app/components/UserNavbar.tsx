@@ -42,22 +42,40 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 4,
-    label: "contact Us",
-    href: "/contact-us",
-    subtitle: "Our Heritage, Bespoke Craft & Baller Manifesto",
+    label: "About Us",
+    href: "/about-us",
+    subtitle: "Our Story, Bespoke Craft & Verified Store Details",
   },
   {
     id: 5,
+    label: "Contact Us",
+    href: "/contact-us",
+    subtitle: "WhatsApp Support, Email & Registered Address",
+  },
+  {
+    id: 6,
     label: "Tracking and update",
     href: "/tracking",
     subtitle: "Live Courier Milestones & Custom Print Status",
     tag: "LIVE STATUS",
   },
   {
-    id: 6,
+    id: 7,
     label: "Return and exchange",
     href: "/returns",
-    subtitle: "7-Day Hassle-Free Sizing Swaps & Replacements",
+    subtitle: "24-Hour Unboxing Verified Replacement Policy",
+  },
+  {
+    id: 8,
+    label: "Terms & Conditions",
+    href: "/terms",
+    subtitle: "Store Terms, Payments & Shipping Guidelines",
+  },
+  {
+    id: 9,
+    label: "Privacy Policy",
+    href: "/privacy-policy",
+    subtitle: "Data Protection & Razorpay Security",
   },
 ];
 
@@ -138,7 +156,7 @@ export default function UserNavbar() {
               <span className="shrink-0">OFFICIAL MATCHDAY KITS</span>
               <span className="shrink-0">CUSTOM EMBROIDERY &amp; SUBLIMATION</span>
               <span className="shrink-0">SHIPPING ALL OVER INDIA</span>
-              <span className="shrink-0">7-DAY EASY SIZING EXCHANGE</span>
+              <span className="shrink-0">6 WORKING DAYS DELIVERY</span>
             </React.Fragment>
           ))}
         </div>
@@ -146,7 +164,7 @@ export default function UserNavbar() {
 
       {/* STICKY HEADER */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#FAF9F6]/90 border-b border-black/10">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
           {/* LOGO */}
           <Link
             href="/"
@@ -178,6 +196,7 @@ export default function UserNavbar() {
             {[
               { label: "Home", href: "/" },
               { label: "Shop", href: "/shop" },
+              { label: "About us", href: "/about-us" },
               { label: "Contact us", href: "/contact-us" },
               { label: "Tracking", href: "/tracking" },
               { label: "Returns", href: "/returns" },

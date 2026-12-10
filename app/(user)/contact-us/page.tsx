@@ -2,11 +2,10 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 
 const CONTACT = {
-  whatsapp: "+91 974662994",
-  phone: "+91 974662994",
+  whatsapp: "919746642994",
+  phone: "+919746642994",
   email: "street11storemlp@gmail.com",
   address:
     "Street11 Store, KTMNA, Kavungal, Up Hill PO, MPM - 676505",
@@ -87,8 +86,8 @@ export default function ContactUsPage() {
 
               <p className="text-sm sm:text-base text-black/65 leading-relaxed max-w-lg mt-5">
                 For faster replies, please reach out to us on WhatsApp
-                (9746642994). We can't take calls all the time, but
-                we'll get back to you ASAP!
+                (9746642994). We can&apos;t take calls all the time, but
+                we&apos;ll get back to you ASAP!
               </p>
 
               <a
@@ -299,7 +298,7 @@ export default function ContactUsPage() {
           </span>
 
           <h2 className="font-bebas text-4xl sm:text-5xl md:text-6xl uppercase mt-4">
-            We're Just A Message Away.
+            We&apos;re Just A Message Away.
           </h2>
 
           <p className="text-xs sm:text-sm text-black/60 mt-4 max-w-lg mx-auto leading-relaxed">

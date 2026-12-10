@@ -6,7 +6,7 @@ import Image from "next/image";
 import { Bebas_Neue } from "next/font/google";
 import { db } from "@/app/lib/firebase";
 import { ArrowIcon } from "@/app/components/icons";
-import PlayerJerseyShowcase from "@/app/components/PlayerJerseyShowcase";
+
 
 import {
   collection,
@@ -254,9 +254,6 @@ export default function UserHomePage() {
   // PRODUCTS
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
-  const [dataSource, setDataSource] = useState<"database" | "preview">(
-    "preview"
-  );
 
   // CAROUSEL
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -291,7 +288,6 @@ export default function UserHomePage() {
             isMounted
           ) {
             setProducts(data.products);
-            setDataSource("database");
             setLoadingProducts(false);
             return;
           }
@@ -349,7 +345,6 @@ export default function UserHomePage() {
 
           if (isMounted && fetched.length > 0) {
             setProducts(fetched);
-            setDataSource("database");
             setLoadingProducts(false);
             return;
           }
@@ -361,7 +356,6 @@ export default function UserHomePage() {
       // Third: Preview products
       if (isMounted) {
         setProducts(DEMO_LATEST_PRODUCTS);
-        setDataSource("preview");
         setLoadingProducts(false);
       }
     }
@@ -389,8 +383,15 @@ export default function UserHomePage() {
 
     setScrollProgress(maxScroll > 0 ? (current / maxScroll) * 100 : 0);
     setCanScrollLeft(current > 10);
-    setCanScrollRight(current < maxScroll - 10);
+    setCanScrollRight(maxScroll > 10 && current < maxScroll - 10);
   };
+
+  useEffect(() => {
+    if (loadingProducts) return;
+    handleScroll();
+    window.addEventListener("resize", handleScroll);
+    return () => window.removeEventListener("resize", handleScroll);
+  }, [loadingProducts, products.length]);
 
   const scrollByAmount = (direction: "left" | "right") => {
     scrollContainerRef.current?.scrollBy({
@@ -401,9 +402,71 @@ export default function UserHomePage() {
 
   return (
     <div className="relative min-h-screen bg-[#F7F5F0] text-black selection:bg-black selection:text-[#F7F5F0] overflow-x-hidden">
-      
+      {/* =========================================================
+          HERO
+          Full-width responsive banner using /public/hero.jpg
+      ========================================================= */}
 
-      <PlayerJerseyShowcase />
+      <section
+        id="hero"
+        aria-label="Street 11 hero banner"
+        className="relative w-full h-[72svh] min-h-[460px] max-h-[820px] sm:h-[78svh] lg:h-[88svh] overflow-hidden bg-[#1a1a1a]"
+      >
+        <Image
+          src="/hero.jpg"
+          alt="Street 11 football kits"
+          fill
+          priority
+          quality={85}
+          sizes="100vw"
+          className="object-cover object-center"
+        />
+
+        {/* Legibility gradient: darker at the bottom and left, image stays visible */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/10 md:bg-gradient-to-r md:from-black/65 md:via-black/25 md:to-transparent"
+        />
+
+        <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-end md:items-center pb-12 sm:pb-16 md:pb-0">
+          <div className="max-w-xl lg:max-w-2xl text-white">
+            <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.3em] text-white/80 mb-3 sm:mb-4">
+              New Season &bull; Football Kits
+            </p>
+
+            <h1
+              className={`${bebas.className} uppercase leading-[0.9] tracking-wide text-5xl sm:text-7xl lg:text-8xl`}
+              style={{ textShadow: "0 2px 16px rgba(0,0,0,0.35)" }}
+            >
+              Wear The Game.
+              <br />
+              Own The Street.
+            </h1>
+
+            <p className="mt-4 sm:mt-6 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
+              Premium matchday jerseys, retro classics and fully custom kits,
+              built for the pitch and made for the street.
+            </p>
+
+            <div className="mt-6 sm:mt-8 flex flex-col min-[420px]:flex-row gap-3">
+              <Link
+                href={FULL_COLLECTION_ROUTE}
+                className={`${bebas.className} inline-flex items-center justify-center gap-2.5 px-7 sm:px-9 py-3 sm:py-3.5 rounded-xl bg-white text-black border-2 border-white hover:bg-transparent hover:text-white text-xl sm:text-2xl uppercase tracking-wider transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+              >
+                <span>Shop Now</span>
+                <ArrowIcon className="w-5 h-5 shrink-0" />
+              </Link>
+
+              <a
+                href="#latest-drops"
+                className={`${bebas.className} inline-flex items-center justify-center px-7 sm:px-9 py-3 sm:py-3.5 rounded-xl bg-transparent text-white border-2 border-white/70 hover:bg-white hover:text-black hover:border-white text-xl sm:text-2xl uppercase tracking-wider transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
+              >
+                New Arrivals
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* =========================================================
           LATEST 10 PRODUCTS
@@ -411,10 +474,10 @@ export default function UserHomePage() {
 
       <section
         id="latest-drops"
-        className="relative py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full"
+        className="relative py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-black/15">
-          <div>
+        <div className="flex flex-row items-end justify-between gap-4 mb-8 sm:mb-10 pb-5 sm:pb-6 border-b border-black/15">
+          <div className="min-w-0">
             <h2
               className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
             >
@@ -422,7 +485,7 @@ export default function UserHomePage() {
             </h2>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 shrink-0">
             <div className="hidden sm:block text-right">
               <span className="text-xs font-mono uppercase tracking-widest text-black/55 block">
                 Scroll Progress
@@ -441,10 +504,11 @@ export default function UserHomePage() {
                 return (
                   <button
                     key={dir}
+                    type="button"
                     onClick={() => scrollByAmount(dir)}
                     disabled={!enabled}
                     aria-label={`Scroll ${dir}`}
-                    className={`p-3 rounded-xl border transition-all cursor-pointer ${
+                    className={`p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer ${
                       enabled
                         ? "bg-white border-black text-black hover:bg-black hover:text-[#FAF9F6] shadow-xs"
                         : "bg-[#EFECE4] border-black/10 text-black/30 cursor-not-allowed"
@@ -476,11 +540,11 @@ export default function UserHomePage() {
 
         {/* LOADING SKELETON */}
         {loadingProducts ? (
-          <div className="flex gap-6 overflow-hidden py-4">
+          <div className="flex gap-5 sm:gap-6 overflow-hidden py-2">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="min-w-[280px] sm:min-w-[340px] rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
+                className="w-[272px] sm:w-[310px] lg:w-[320px] shrink-0 rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
               >
                 <div className="aspect-[4/5] bg-[#EFECE4] rounded-xl" />
                 <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
@@ -494,7 +558,7 @@ export default function UserHomePage() {
           <div
             ref={scrollContainerRef}
             onScroll={handleScroll}
-            className="flex gap-6 overflow-x-auto no-scrollbar scroll-smooth py-4 px-1 -mx-1 snap-x snap-mandatory"
+            className="flex gap-5 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth py-2 snap-x snap-mandatory"
           >
             {products.map((product, index) => {
               const displayImg =
@@ -508,7 +572,7 @@ export default function UserHomePage() {
                   key={product.id || index}
                   href={productHref}
                   prefetch={true}
-                  className="min-w-[290px] sm:min-w-[340px] max-w-[340px] snap-start rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-4 flex flex-col justify-between group shadow-sm hover:shadow-editorial transform hover:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-black"
+                  className="w-[272px] sm:w-[310px] lg:w-[320px] shrink-0 snap-start rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-4 flex flex-col justify-between group shadow-sm hover:shadow-editorial transform hover:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-black"
                 >
                   <div>
                     {/* PRODUCT IMAGE */}
@@ -579,9 +643,9 @@ export default function UserHomePage() {
                   </div>
 
                   {/* PRICE AND BUY */}
-                  <div className="pt-4 mt-3 border-t border-black/10 flex items-center justify-between">
-                    <div>
-                      <span className="text-xs text-black/45 line-through mr-2 font-mono">
+                  <div className="pt-4 mt-4 border-t border-black/10 flex items-center justify-between gap-3">
+                    <div className="flex items-baseline flex-wrap gap-x-2">
+                      <span className="text-xs text-black/45 line-through font-mono">
                         ₹{Math.round(product.price * 1.3).toLocaleString("en-IN")}
                       </span>
 
@@ -590,7 +654,7 @@ export default function UserHomePage() {
                       </span>
                     </div>
 
-                    <span className="px-3.5 py-2 rounded-lg bg-[#FAF9F6] border border-black text-black group-hover:bg-black group-hover:text-[#FAF9F6] font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5">
+                    <span className="shrink-0 px-3.5 py-2 rounded-lg bg-[#FAF9F6] border border-black text-black group-hover:bg-black group-hover:text-[#FAF9F6] font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5">
                       <span>Buy Now</span>
                       <ArrowIcon className="w-3.5 h-3.5" />
                     </span>
@@ -604,67 +668,65 @@ export default function UserHomePage() {
 
       {/* =========================================================
           SHOP BY SLEEVE
-          Full-bleed image tiles. Title is centred, black, Bebas Neue.
+          Full-bleed image tiles. Title is centred, white, Bebas Neue.
       ========================================================= */}
 
-        <section
-  id="shop-by-sleeve"
-  aria-label="Shop by sleeve"
-  className="w-full border-y border-black/15"
->
-  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-black/15">
-    {SLEEVE_CATEGORIES.map((cat, i) => (
-      <Link
-        key={cat.id}
-        href={cat.href}
-        aria-label={`Shop ${cat.title}`}
-        className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+      <section
+        id="shop-by-sleeve"
+        aria-label="Shop by sleeve"
+        className="w-full border-y border-black/15"
       >
-        <Image
-          src={cat.image}
-          alt={cat.title}
-          fill
-          sizes="(min-width: 768px) 33vw, 100vw"
-          priority={i === 0}
-          className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
-        />
+        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-black/15">
+          {SLEEVE_CATEGORIES.map((cat, i) => (
+            <Link
+              key={cat.id}
+              href={cat.href}
+              aria-label={`Shop ${cat.title}`}
+              className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+            >
+              <Image
+                src={cat.image}
+                alt={cat.title}
+                fill
+                sizes="(min-width: 768px) 33vw, 100vw"
+                priority={i === 0}
+                className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+              />
 
-        {/* CENTRED WHITE BEBAS NEUE TITLE - no background box, no image overlay */}
-        <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
-          <h2
-            className={`${bebas.className} text-white uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl transition-transform duration-300 group-hover:scale-105`}
-            style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
-          >
-            {cat.title}
-          </h2>
+              {/* CENTRED WHITE BEBAS NEUE TITLE - no background box, no image overlay */}
+              <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
+                <h2
+                  className={`${bebas.className} text-white uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl transition-transform duration-300 group-hover:scale-105`}
+                  style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
+                >
+                  {cat.title}
+                </h2>
+              </div>
+            </Link>
+          ))}
         </div>
-      </Link>
-    ))}
-  </div>
-</section>
+      </section>
+
       {/* =========================================================
           FULL COLLECTION CALLOUT BANNER
       ========================================================= */}
 
-      <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="relative rounded-3xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 p-8 sm:p-12 text-center shadow-editorial">
-          <div className="relative z-10 max-w-3xl mx-auto space-y-6">
+      <section className="w-full py-12 sm:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="relative rounded-3xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 px-6 py-10 sm:p-12 md:p-14 text-center shadow-editorial">
+          <div className="relative z-10 max-w-3xl mx-auto flex flex-col items-center justify-center gap-6">
             <h3
               className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
             >
-              <span className="block mt-1">
-                EXPLORE THE FULL COLLECTION
-              </span>
+              EXPLORE THE FULL COLLECTION
             </h3>
-            <div className="pt-2">
-              <Link
-                href={FULL_COLLECTION_ROUTE}
-                className={`${bebas.className} inline-flex items-center gap-3 px-10 py-4 rounded-2xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] text-2xl sm:text-3xl uppercase tracking-wider shadow-sm hover:scale-105 active:scale-95 transition-all transform hover:-translate-y-0.5`}
-              >
-                <span>VIEW FULL COLLECTION</span>
-                <ArrowIcon className="w-6 h-6" />
-              </Link>
-            </div>
+
+            <Link
+              href={FULL_COLLECTION_ROUTE}
+              className={`${bebas.className} inline-flex items-center justify-center gap-3 px-8 sm:px-10 py-3.5 sm:py-4 rounded-2xl bg-white border-2 border-black text-black hover:bg-black hover:text-[#FAF9F6] text-2xl sm:text-3xl uppercase tracking-wider shadow-sm hover:scale-105 active:scale-95 transition-all transform hover:-translate-y-0.5`}
+            >
+              <span>VIEW FULL COLLECTION</span>
+              <ArrowIcon className="w-6 h-6 shrink-0" />
+            </Link>
           </div>
         </div>
       </section>
