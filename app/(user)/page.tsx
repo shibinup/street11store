@@ -447,23 +447,6 @@ export default function UserHomePage() {
               Premium matchday jerseys, retro classics and fully custom kits,
               built for the pitch and made for the street.
             </p>
-
-            <div className="mt-6 sm:mt-8 flex flex-col min-[420px]:flex-row gap-3">
-              <Link
-                href={FULL_COLLECTION_ROUTE}
-                className={`${bebas.className} inline-flex items-center justify-center gap-2.5 px-7 sm:px-9 py-3 sm:py-3.5 rounded-xl bg-white text-black border-2 border-white hover:bg-transparent hover:text-white text-xl sm:text-2xl uppercase tracking-wider transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
-              >
-                <span>Shop Now</span>
-                <ArrowIcon className="w-5 h-5 shrink-0" />
-              </Link>
-
-              <a
-                href="#latest-drops"
-                className={`${bebas.className} inline-flex items-center justify-center px-7 sm:px-9 py-3 sm:py-3.5 rounded-xl bg-transparent text-white border-2 border-white/70 hover:bg-white hover:text-black hover:border-white text-xl sm:text-2xl uppercase tracking-wider transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
-              >
-                New Arrivals
-              </a>
-            </div>
           </div>
         </div>
       </section>

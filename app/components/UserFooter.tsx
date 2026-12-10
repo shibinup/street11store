@@ -33,64 +33,6 @@ export default function UserFooter() {
               Pan-India Express Dispatch
             </div>
           </div>
-
-          {/* QUICK NAVIGATION */}
-          <div>
-            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
-              Navigation
-            </h5>
-            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
-              <li>
-                <Link
-                  href="/"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/shop"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  Shop Collection
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/cart"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  Cart
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/about-us"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  About Us
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contact-us"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  Contact Us
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/tracking"
-                  className="hover:text-black hover:underline transition-colors"
-                >
-                  Tracking &amp; Updates
-                </Link>
-              </li>
-            </ul>
-          </div>
-
           {/* POLICIES & SUPPORT */}
           <div>
             <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
