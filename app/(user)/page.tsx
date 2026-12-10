@@ -413,7 +413,7 @@ export default function UserHomePage() {
         className="relative w-full h-[72svh] min-h-[460px] max-h-[820px] sm:h-[78svh] lg:h-[88svh] overflow-hidden bg-[#1a1a1a]"
       >
         <Image
-          src="/hero.png"
+          src="/hero2.jpg"
           alt="Street 11 football kits"
           fill
           priority
@@ -443,10 +443,11 @@ export default function UserHomePage() {
               Own The Street.
             </h1>
 
-            <p className="mt-4 sm:mt-6 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
-              Premium matchday jerseys, retro classics and fully custom kits,
-              built for the pitch and made for the street.
-            </p>
+ <p className="mt-4 sm:mt-6 -ml-2 sm:ml-0 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
+  Premium matchday jerseys,{" "}
+  <br className="sm:hidden" />
+  retro classics and fully custom kits
+</p>
           </div>
         </div>
       </section>
