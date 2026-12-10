@@ -34,7 +34,7 @@ const bebas = Bebas_Neue({
  * -------------------------------------------------------------------------
  */
 
-const FULL_COLLECTION_ROUTE = "/collection";
+const FULL_COLLECTION_ROUTE = "/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
@@ -51,19 +51,19 @@ const SLEEVE_CATEGORIES: SleeveCategory[] = [
     id: "five-sleeve",
     title: "Five Sleeve",
     image: "/fivesleeve.jpg",
-    href: "/collection?sleeve=five",
+    href: "/shop?sleeve=five",
   },
   {
     id: "full-sleeve",
     title: "Full Sleeve",
     image: "/fullsleeve.jpg",
-    href: "/collection?sleeve=full",
+    href: "/shop?sleeve=full",
   },
   {
     id: "half-sleeve",
     title: "Half Sleeve",
     image: "/halfsleeve.jpg",
-    href: "/collection?sleeve=half",
+    href: "/shop?sleeve=half",
   },
 ];
 
@@ -458,23 +458,11 @@ export default function UserHomePage() {
       >
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pb-6 border-b border-black/15">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#EFECE4] border border-black/15 rounded-full text-black text-xs font-mono uppercase tracking-widest mb-3">
-              <span className="w-2 h-2 rounded-full bg-black animate-pulse" />
-              <span>
-                {dataSource === "database" ? "Live Vault Drops" : "Latest Vault Drops"}
-              </span>
-            </div>
-
             <h2
               className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
             >
               New Arrivals
             </h2>
-
-            <p className="text-black/70 text-sm sm:text-base mt-2 max-w-xl">
-              Freshly dropped football kits, custom embroidery pieces, and
-              matchday gear. Scroll to explore the freshest releases.
-            </p>
           </div>
 
           <div className="flex items-center gap-4">
@@ -662,46 +650,41 @@ export default function UserHomePage() {
           Full-bleed image tiles. Title is centred, black, Bebas Neue.
       ========================================================= */}
 
-      <section
-        id="shop-by-sleeve"
-        aria-label="Shop by sleeve"
-        className="w-full border-y border-black/15"
+        <section
+  id="shop-by-sleeve"
+  aria-label="Shop by sleeve"
+  className="w-full border-y border-black/15"
+>
+  <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-black/15">
+    {SLEEVE_CATEGORIES.map((cat, i) => (
+      <Link
+        key={cat.id}
+        href={cat.href}
+        aria-label={`Shop ${cat.title}`}
+        className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-black/15">
-          {SLEEVE_CATEGORIES.map((cat, i) => (
-            <Link
-              key={cat.id}
-              href={cat.href}
-              aria-label={`Shop ${cat.title}`}
-              className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-black"
-            >
-              <Image
-                src={cat.image}
-                alt={cat.title}
-                fill
-                sizes="(min-width: 768px) 33vw, 100vw"
-                priority={i === 0}
-                className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
-              />
+        <Image
+          src={cat.image}
+          alt={cat.title}
+          fill
+          sizes="(min-width: 768px) 33vw, 100vw"
+          priority={i === 0}
+          className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+        />
 
-              {/* Subtle off-white light veil so black Bebas Neue title stays crisp */}
-              <div className="absolute inset-0 bg-[#F7F5F0]/30 group-hover:bg-[#F7F5F0]/45 transition-colors duration-300" />
-
-              {/* CENTRED BLACK BEBAS NEUE TITLE */}
-              <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
-                <div className="bg-[#FAF9F6]/85 backdrop-blur-md border border-black/20 px-6 py-3 rounded-lg shadow-sm transition-transform duration-300 group-hover:scale-105">
-                  <h2
-                    className={`${bebas.className} text-black uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl`}
-                  >
-                    {cat.title}
-                  </h2>
-                </div>
-              </div>
-            </Link>
-          ))}
+        {/* CENTRED WHITE BEBAS NEUE TITLE - no background box, no image overlay */}
+        <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
+          <h2
+            className={`${bebas.className} text-white uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl transition-transform duration-300 group-hover:scale-105`}
+            style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
+          >
+            {cat.title}
+          </h2>
         </div>
-      </section>
-
+      </Link>
+    ))}
+  </div>
+</section>
       {/* =========================================================
           FULL COLLECTION CALLOUT BANNER
       ========================================================= */}
@@ -709,25 +692,13 @@ export default function UserHomePage() {
       <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="relative rounded-3xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 p-8 sm:p-12 text-center shadow-editorial">
           <div className="relative z-10 max-w-3xl mx-auto space-y-6">
-            <span className="px-4 py-1.5 rounded-full bg-white border border-black/20 text-black font-mono text-xs uppercase tracking-widest inline-block">
-              Complete Football Arsenal
-            </span>
-
             <h3
               className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
             >
-              LOOKING FOR MORE?
               <span className="block mt-1">
-                EXPLORE THE FULL VAULT COLLECTION
+                EXPLORE THE FULL COLLECTION
               </span>
             </h3>
-
-            <p className="text-black/75 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
-              Authentic retro classics, player edition kits, training hoodies,
-              and bespoke custom jerseys. Choose your colors, numbers, and
-              customization method.
-            </p>
-
             <div className="pt-2">
               <Link
                 href={FULL_COLLECTION_ROUTE}
@@ -737,93 +708,7 @@ export default function UserHomePage() {
                 <ArrowIcon className="w-6 h-6" />
               </Link>
             </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-4 text-xs font-mono text-black/70">
-              <span className="text-black/60">Popular Categories:</span>
-
-              {[
-                "Retro Kits",
-                "2026/27 Drops",
-                "Fan Edition",
-                "Player Issue",
-                "Tracksuits",
-                "Accessories",
-              ].map((cat) => (
-                <Link
-                  key={cat}
-                  href={FULL_COLLECTION_ROUTE}
-                  className="px-3 py-1 rounded-full bg-white border border-black/15 text-black hover:bg-black hover:text-[#FAF9F6] hover:border-black transition-colors"
-                >
-                  {cat}
-                </Link>
-              ))}
-            </div>
           </div>
-        </div>
-      </section>
-
-      {/* =========================================================
-          FEATURES
-      ========================================================= */}
-
-      <section
-        id="features"
-        className="relative py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-black/15"
-      >
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <span className="text-xs font-mono text-black/65 uppercase tracking-widest block mb-2">
-            Engineered For Champions
-          </span>
-
-          <h2
-            className={`${bebas.className} text-4xl sm:text-5xl uppercase text-black tracking-wide leading-none`}
-          >
-            WHY BALLERS CHOOSE STREET 11
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[
-            {
-              icon: "01",
-              title: "100% Matchday Dri-Fit",
-              desc: "Engineered with breathable aerodynamic microfiber fabric designed to keep you cool under peak pressure.",
-            },
-            {
-              icon: "02",
-              title: "Pro Embroidery & Print",
-              desc: "Authentic club badges stitched with high-density embroidery and fade-proof sublimation.",
-            },
-            {
-              icon: "03",
-              title: "Express Dispatched",
-              desc: "Orders processed and shipped within 24-48 hours with live tracking delivered right to your WhatsApp.",
-            },
-            {
-              icon: "04",
-              title: "Hassle-Free Exchanges",
-              desc: "Wrong size? We offer rapid seamless size exchanges so your matchday kit fits with absolute perfection.",
-            },
-          ].map((f) => (
-            <div
-              key={f.title}
-              className="p-6 rounded-2xl bg-white border border-black/10 hover:border-black transition-all group hover:shadow-editorial"
-            >
-              <div
-                className={`${bebas.className} text-3xl text-black/40 group-hover:text-black mb-3 transition-colors`}
-              >
-                {f.icon}
-              </div>
-
-              <h4
-                className={`${bebas.className} text-2xl uppercase text-black tracking-wide mb-2`}
-              >
-                {f.title}
-              </h4>
-
-              <p className="text-xs text-black/70 leading-relaxed">{f.desc}</p>
-            </div>
-          ))}
         </div>
       </section>
     </div>
