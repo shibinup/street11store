@@ -401,50 +401,7 @@ export default function UserHomePage() {
 
   return (
     <div className="relative min-h-screen bg-[#F7F5F0] text-black selection:bg-black selection:text-[#F7F5F0] overflow-x-hidden">
-      <style>{`
-        @keyframes s11-marquee {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-
-        .animate-marquee {
-          width: max-content;
-          animation: s11-marquee 30s linear infinite;
-        }
-
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-
-        .no-scrollbar {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-
-        @keyframes s11-fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-
-        .animate-fadeIn {
-          animation: s11-fadeIn .25s ease-out;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .animate-marquee {
-            animation: none !important;
-          }
-
-          *, *::before, *::after {
-            scroll-behavior: auto !important;
-            transition-duration: .01ms !important;
-          }
-        }
-      `}</style>
-
-      {/* =========================================================
-          PREMIUM ANIMATED PLAYER JERSEY SHOWCASE
-      ========================================================= */}
+      
 
       <PlayerJerseyShowcase />
 
