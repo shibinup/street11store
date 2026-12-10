@@ -763,22 +763,12 @@ export default function CheckoutPageClient() {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-[11px] font-mono uppercase tracking-widest text-black">
                 <span className="w-2 h-2 rounded-full bg-black" />
-                <span>
-                  {isBuyNowMode
-                    ? "Express Single-Product Checkout"
-                    : "Full Cart Checkout"}
-                </span>
               </div>
 
               <h1 className="font-bebas text-5xl sm:text-6xl lg:text-7xl uppercase tracking-wide text-black leading-[0.95]">
                 Checkout
               </h1>
 
-              <p className="text-xs sm:text-sm text-black/70 font-sans max-w-xl">
-                {isBuyNowMode
-                  ? "Checking out your selected kit directly. Enter your delivery address and WhatsApp contact below."
-                  : "Review all kits from your cart, confirm delivery details, and complete your order."}
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -1417,18 +1407,12 @@ export default function CheckoutPageClient() {
 
                   <div className="flex items-center justify-between gap-3">
                     <dt className="font-bebas text-xl uppercase tracking-wider text-black/75">
-                      Shipping ({shippingTierLabel})
+                      Shipping 
                     </dt>
                     <dd className="font-bebas text-2xl tracking-wide text-black">
                       ₹{shippingFee.toLocaleString("en-IN")}
                     </dd>
                   </div>
-
-                  <div className="rounded-xl bg-[#EFECE4] border border-black/10 px-3 py-2 text-[11px] font-mono text-black/75">
-                    Shipping Rates: 1–7 kits = ₹70 • 8–12 kits = ₹110 • 13+ kits
-                    = ₹180
-                  </div>
-
                   <div className="pt-3 border-t-2 border-black/15 flex items-baseline justify-between gap-3">
                     <dt className="font-bebas text-2xl uppercase tracking-wider text-black">
                       Total Payable
@@ -1517,16 +1501,11 @@ export default function CheckoutPageClient() {
                     <TruckIcon className="w-4 h-4 shrink-0 text-black" />
                     <span className="font-mono text-[11px] uppercase tracking-wider">
                       {isIndia
-                        ? "Fast Pan-India Dispatch (6 Working Days)"
+                        ? "Fast Pan-India Dispatch "
                         : "Worldwide Shipping Quoted via WhatsApp DM"}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <ShieldIcon className="w-4 h-4 shrink-0 text-black" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider">
-                      Order Updates Sent Directly on WhatsApp
-                    </span>
-                  </div>
+              
                 </div>
               </div>
             </aside>
