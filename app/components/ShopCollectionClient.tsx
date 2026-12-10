@@ -185,19 +185,9 @@ export default function ShopCollectionClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-[11px] font-mono uppercase tracking-widest text-black">
-                <span className="w-2 h-2 rounded-full bg-black" />
-                <span>Street 11 Vault Archive</span>
-              </div>
-
               <h1 className="font-bebas text-5xl sm:text-6xl lg:text-7xl uppercase tracking-wide text-black leading-[0.95]">
-                Full Vault Collection
+                Full Collection
               </h1>
-
-              <p className="text-sm sm:text-base text-black/75 leading-relaxed">
-                Explore official matchday kits, bespoke embroidery crests,
-                fade-proof sublimation jerseys, and streetwear essentials.
-              </p>
             </div>
 
             {/* SEARCH BAR (commits ONLY on Search button click / submit) */}

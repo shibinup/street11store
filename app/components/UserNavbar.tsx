@@ -33,7 +33,6 @@ const NAV_ITEMS: NavItem[] = [
     label: "Shop",
     href: "/shop",
     subtitle: "Full & Half Sleeves, Retro Classics & Gear",
-    tag: "NEW DROPS",
   },
   {
     id: 3,
@@ -336,12 +335,6 @@ export default function UserNavbar() {
             {/* NAVIGATION OPTIONS */}
             <div className="p-2.5 sm:p-3">
               <div className="flex items-center justify-between px-2 pb-3">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-black font-bold">
-                  Select Destination
-                </span>
-                <span className="text-[10px] font-mono text-black/50">
-                  07 OPTIONS
-                </span>
               </div>
 
               <nav className="flex flex-col gap-1">
@@ -364,15 +357,6 @@ export default function UserNavbar() {
                     >
                       <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                         {/* NUMBER */}
-                        <span
-                          className={`shrink-0 text-xs font-mono font-bold ${
-                            isActive
-                              ? "text-black"
-                              : "text-black/45 group-hover:text-black"
-                          }`}
-                        >
-                          {String(item.id).padStart(2, "0")}
-                        </span>
 
                         {/* LABEL */}
                         <div className="min-w-0">
@@ -380,17 +364,7 @@ export default function UserNavbar() {
                             <span className="font-bebas text-lg sm:text-xl uppercase tracking-wide text-black leading-tight">
                               {item.label}
                             </span>
-
-                            {item.tag && (
-                              <span className="text-[8px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/5 text-black border border-black/20 font-bold whitespace-nowrap">
-                                {item.tag}
-                              </span>
-                            )}
                           </div>
-
-                          <p className="text-[10px] text-black/60 mt-0.5 leading-relaxed line-clamp-2">
-                            {item.subtitle}
-                          </p>
                         </div>
                       </div>
 
@@ -426,22 +400,18 @@ export default function UserNavbar() {
                   onClick={() => setIsAccountOpen(true)}
                   className="group w-full text-left flex items-center justify-between gap-3 p-2.5 sm:p-3 min-h-[52px] rounded-xl border border-transparent hover:bg-[#EFECE4]/70 hover:border-black/10 transition-all duration-200 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                    <span className="shrink-0 text-xs font-mono font-bold text-black/45 group-hover:text-black">
-                      07
-                    </span>
-
-                    <div className="min-w-0">
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0"> 
+                   <div className="min-w-0">
                       <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
                         <span className="font-bebas text-lg sm:text-xl uppercase tracking-wide text-black leading-tight">
                           Account
                         </span>
                         <span className="text-[8px] font-mono uppercase px-1.5 py-0.5 rounded bg-black/5 text-black border border-black/20 font-bold whitespace-nowrap">
-                          {user ? "SIGNED IN" : "GOOGLE AUTH"}
+                          {user ? "SIGNED IN" : "Signed out"}
                         </span>
                       </div>
                       <p className="text-[10px] text-black/60 mt-0.5 leading-relaxed truncate">
-                        {user?.email || "Sign in with Google or manage your session"}
+                        {user?.email || ""}
                       </p>
                     </div>
                   </div>
@@ -451,16 +421,6 @@ export default function UserNavbar() {
                   </div>
                 </button>
               </nav>
-            </div>
-
-            {/* PANEL FOOTER */}
-            <div className="px-4 sm:px-5 py-3 border-t border-black/10 flex items-center justify-between gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <span className="text-[9px] font-mono text-black/60 uppercase">
-                EST. 2024
-              </span>
-              <span className="text-[9px] font-mono text-black/60 uppercase">
-                ALL INDIA DISPATCH
-              </span>
             </div>
           </div>
         </>
