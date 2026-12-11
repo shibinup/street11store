@@ -162,22 +162,26 @@ export interface VerifyRazorpayPaymentResponse {
   error?: string;
 }
 
-export function sanitizeOrderSize(raw: unknown): string | undefined {
+export function sanitizeOrderSize(raw: unknown): ProductSize | undefined {
   if (typeof raw !== "string") return undefined;
   const normalized = raw.trim().toUpperCase();
   if ((VALID_PRODUCT_SIZES as readonly string[]).includes(normalized)) {
-    return normalized;
+    return normalized as ProductSize;
   }
   return undefined;
 }
 
 /**
  * Normalizes a user-supplied WhatsApp number into digits-only E.164 (without leading `+`).
+ * - Strips leading international `00` dialing prefix when followed by a country code.
  * - 10-digit Indian mobile numbers starting with 6-9 automatically get `91` prepended.
  * - Numbers starting with `0` followed by 10 digits are normalized to `91` + 10 digits.
  */
 export function normalizeWhatsAppDigits(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("00") && digits.length > 10) {
+    digits = digits.slice(2);
+  }
   if (digits.length === 10 && /^[6-9]\d{9}$/.test(digits)) {
     return `91${digits}`;
   }

@@ -107,9 +107,9 @@ export default function ProductDetailClient({
     }
 
     setCartFeedback("adding");
-    const ok = await addToCart(product, quantity);
+    const ok = await addToCart(product, quantity, selectedSize);
     setCartFeedback(ok ? "added" : "error");
-  }, [onAddToCart, selection, addToCart, product, quantity]);
+  }, [onAddToCart, selection, addToCart, product, quantity, selectedSize]);
 
   const handleBuyNowClick = useCallback(() => {
     if (onBuyNow) {
@@ -341,7 +341,10 @@ export default function ProductDetailClient({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
-                      onClick={() => setSelectedSize(size)}
+                      onClick={() => {
+                        setSelectedSize(size);
+                        setCartFeedback("idle");
+                      }}
                       className={`h-11 rounded-xl font-bebas text-xl tracking-wider uppercase border-2 transition-all cursor-pointer active:scale-[0.97] ${
                         isSelected
                           ? "bg-black text-[#FAF9F6] border-black"
@@ -427,7 +430,7 @@ export default function ProductDetailClient({
               {cartFeedback === "added" && (
                 <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#EFECE4] border border-black/20">
                   <span className="font-mono text-xs uppercase tracking-wider text-black">
-                    Added {quantity} × {product.name} to cart
+                    Added {quantity} × {product.name} (Size {selectedSize}) to cart
                   </span>
                   <Link
                     href="/cart"

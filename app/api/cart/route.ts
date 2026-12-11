@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminAuth } from "@/app/lib/firebaseAdmin";
 import {
   addToUserCart,
+  changeUserCartItemSize,
   clearUserCart,
   getProductsMapByIds,
   getUserCartItems,
@@ -9,11 +10,14 @@ import {
 } from "@/app/lib/cartServer";
 import { getProductById } from "@/app/lib/shopProductsServer";
 import {
+  makeCartItemKey,
+  sanitizeCartItemKey,
   sanitizeCartItemsMap,
   sanitizeCartQuantity,
   sanitizeProductId,
   type CartItemsMap,
 } from "@/app/types/cart";
+import { sanitizeOrderSize } from "@/app/types/order";
 
 function privateJson(data: unknown, status = 200) {
   return NextResponse.json(data, {
@@ -72,7 +76,9 @@ export async function GET(req: NextRequest) {
     }
 
     const items = await getUserCartItems(authResult.uid);
-    const productIds = Object.keys(items);
+    const productIds = Array.from(
+      new Set(Object.values(items).map((entry) => entry.productId))
+    );
     const products =
       productIds.length > 0 ? await getProductsMapByIds(productIds) : {};
 
@@ -110,6 +116,7 @@ export async function POST(req: NextRequest) {
       | {
           productId?: unknown;
           quantity?: unknown;
+          size?: unknown;
           items?: unknown;
           returnCart?: unknown;
         }
@@ -129,9 +136,13 @@ export async function POST(req: NextRequest) {
     } else {
       const productId = sanitizeProductId(body.productId);
       const quantity = sanitizeCartQuantity(body.quantity ?? 1);
-      if (!productId || quantity <= 0) {
+      const size = sanitizeOrderSize(body.size);
+      if (!productId || quantity <= 0 || !size) {
         return privateJson(
-          { success: false, error: "Valid productId and positive quantity are required." },
+          {
+            success: false,
+            error: "Valid productId, size, and positive quantity are required.",
+          },
           400
         );
       }
@@ -145,7 +156,8 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      itemsToAdd = { [productId]: quantity };
+      const itemKey = makeCartItemKey(productId, size);
+      itemsToAdd = { [itemKey]: { productId, size, quantity } };
     }
 
     if (Object.keys(itemsToAdd).length === 0) {
@@ -159,7 +171,9 @@ export async function POST(req: NextRequest) {
 
     if (body.returnCart === true) {
       const items = await getUserCartItems(authResult.uid);
-      const productIds = Object.keys(items);
+      const productIds = Array.from(
+        new Set(Object.values(items).map((entry) => entry.productId))
+      );
       const products =
         productIds.length > 0 ? await getProductsMapByIds(productIds) : {};
       return privateJson({
@@ -185,7 +199,9 @@ export async function POST(req: NextRequest) {
 
 /**
  * PATCH /api/cart
- * Sets exact quantity for `{ productId, quantity }` (0 removes the product key).
+ * Supports:
+ * - Setting exact quantity for `{ itemKey, quantity }` (or `{ productId, size, quantity }`)
+ * - Changing size for `{ oldItemKey, newSize, quantity }`
  * Performs 0 Firestore reads and 1 write.
  */
 export async function PATCH(req: NextRequest) {
@@ -199,7 +215,14 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = (await req.json().catch(() => null)) as
-      | { productId?: unknown; quantity?: unknown }
+      | {
+          itemKey?: unknown;
+          oldItemKey?: unknown;
+          productId?: unknown;
+          size?: unknown;
+          newSize?: unknown;
+          quantity?: unknown;
+        }
       | null;
 
     if (!body || typeof body !== "object") {
@@ -209,10 +232,41 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const productId = sanitizeProductId(body.productId);
-    if (!productId) {
+    if (body.oldItemKey !== undefined && body.newSize !== undefined) {
+      const oldItemKey = sanitizeCartItemKey(body.oldItemKey);
+      const newSize = sanitizeOrderSize(body.newSize);
+      const quantity = sanitizeCartQuantity(body.quantity ?? 1);
+      if (!oldItemKey || !newSize || quantity <= 0) {
+        return privateJson(
+          { success: false, error: "Valid itemKey, size, and quantity are required." },
+          400
+        );
+      }
+
+      const changed = await changeUserCartItemSize({
+        uid: authResult.uid,
+        oldItemKey,
+        newSize,
+        quantity,
+      });
+      if (!changed) {
+        return privateJson(
+          { success: false, error: "Invalid cart item size update." },
+          400
+        );
+      }
+
+      return privateJson({
+        success: true,
+        ...changed,
+      });
+    }
+
+    const rawTarget = body.itemKey ?? body.productId;
+    const itemKey = sanitizeCartItemKey(rawTarget);
+    if (!itemKey) {
       return privateJson(
-        { success: false, error: "Valid productId is required." },
+        { success: false, error: "Valid itemKey or productId is required." },
         400
       );
     }
@@ -233,20 +287,23 @@ export async function PATCH(req: NextRequest) {
 
     const result = await setUserCartItemQuantity(
       authResult.uid,
-      productId,
-      rawQty
+      itemKey,
+      rawQty,
+      body.size
     );
 
     if (!result) {
       return privateJson(
-        { success: false, error: "Invalid productId." },
+        { success: false, error: "Invalid cart item key." },
         400
       );
     }
 
     return privateJson({
       success: true,
+      itemKey: result.itemKey,
       productId: result.productId,
+      size: result.size,
       quantity: result.quantity,
     });
   } catch (error) {
@@ -260,7 +317,7 @@ export async function PATCH(req: NextRequest) {
 
 /**
  * DELETE /api/cart
- * Removes `?productId=...` from `items` or clears the entire cart when omitted.
+ * Removes `?itemKey=...` (or `?productId=...`) from `items` or clears the entire cart when omitted.
  * Performs 0 Firestore reads and 1 write.
  */
 export async function DELETE(req: NextRequest) {
@@ -273,21 +330,23 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const rawProductId = req.nextUrl.searchParams.get("productId");
+    const rawTarget =
+      req.nextUrl.searchParams.get("itemKey") ??
+      req.nextUrl.searchParams.get("productId");
 
-    if (rawProductId !== null) {
-      const productId = sanitizeProductId(rawProductId);
-      if (!productId) {
+    if (rawTarget !== null) {
+      const itemKey = sanitizeCartItemKey(rawTarget);
+      if (!itemKey) {
         return privateJson(
-          { success: false, error: "Valid productId is required." },
+          { success: false, error: "Valid itemKey is required." },
           400
         );
       }
 
-      await setUserCartItemQuantity(authResult.uid, productId, 0);
+      await setUserCartItemQuantity(authResult.uid, itemKey, 0);
       return privateJson({
         success: true,
-        removedProductId: productId,
+        removedItemKey: itemKey,
       });
     }
 

@@ -356,11 +356,15 @@ function AdminOrderDetailClient() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {item.size && (
-                          <span className="rounded border border-black/15 bg-white px-2 py-0.5 font-mono text-[10px] font-bold uppercase">
-                            Size: {item.size}
-                          </span>
-                        )}
+                        <span
+                          className={`rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                            item.size
+                              ? "border-black bg-black text-[#FAF9F6]"
+                              : "border-amber-300 bg-amber-50 text-amber-800"
+                          }`}
+                        >
+                          Size: {item.size || "Not specified"}
+                        </span>
                         <span className="rounded border border-black/10 bg-white px-2 py-0.5 font-mono text-[10px] uppercase text-black/75">
                           {item.customizationMethod}
                         </span>

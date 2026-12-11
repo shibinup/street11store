@@ -20,10 +20,17 @@ import {
   readBuyNowSnapshot,
   STORE_WHATSAPP_DIGITS,
 } from "@/app/lib/checkoutUtils";
-import { MAX_CART_ITEM_QTY, sanitizeProductId } from "@/app/types/cart";
+import {
+  MAX_CART_ITEM_QTY,
+  makeCartItemKey,
+  sanitizeProductId,
+} from "@/app/types/cart";
 import {
   parsePhoneNumber,
+  sanitizeOrderSize,
+  VALID_PRODUCT_SIZES,
   type CreateRazorpayOrderResponse,
+  type ProductSize,
   type VerifyRazorpayPaymentResponse,
 } from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
@@ -142,9 +149,10 @@ const COUNTRIES = [
 ] as const;
 
 interface CheckoutLineItem {
+  itemKey: string;
   product: ShopProduct;
   quantity: number;
-  size?: string;
+  size?: ProductSize;
 }
 
 interface CheckoutFormState {
@@ -179,7 +187,7 @@ function WhatsAppIcon({ className = "w-5 h-5" }: { className?: string }) {
 
 export default function CheckoutPageClient() {
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const {
     items: cartItems,
     productsById,
@@ -188,6 +196,7 @@ export default function CheckoutPageClient() {
     isMutating: isCartMutating,
     uniqueCount,
     ensureProductsLoaded,
+    updateItemSize,
     clearCart,
   } = useCart();
 
@@ -199,7 +208,7 @@ export default function CheckoutPageClient() {
     if (!Number.isFinite(raw) || raw < 1) return 1;
     return Math.min(MAX_CART_ITEM_QTY, raw);
   }, [searchParams]);
-  const buyNowInitialSize = (searchParams.get("size") ?? "").trim();
+  const buyNowInitialSize = sanitizeOrderSize(searchParams.get("size"));
 
   // Single-product Buy Now state
   const [buyNowProduct, setBuyNowProduct] = useState<ShopProduct | null>(null);
@@ -207,16 +216,29 @@ export default function CheckoutPageClient() {
     key: string;
     qty: number;
   } | null>(null);
-  const [buyNowResolvedSize, setBuyNowResolvedSize] = useState<string>("");
-  const [buyNowLoading, setBuyNowLoading] = useState<boolean>(false);
+  const [buyNowSizeOverride, setBuyNowSizeOverride] = useState<{
+    key: string;
+    size: ProductSize;
+  } | null>(null);
+  const [buyNowResolvedSize, setBuyNowResolvedSize] = useState<{
+    key: string;
+    size: ProductSize;
+  } | null>(null);
   const [buyNowError, setBuyNowError] = useState<string | null>(null);
 
-  const buyNowParamKey = `${buyNowProductId ?? ""}:${buyNowInitialQty}:${buyNowInitialSize}`;
+  const buyNowParamKey = `${buyNowProductId ?? ""}:${buyNowInitialQty}:${buyNowInitialSize ?? ""}`;
   const buyNowQty =
     buyNowQtyOverride && buyNowQtyOverride.key === buyNowParamKey
       ? buyNowQtyOverride.qty
       : buyNowInitialQty;
-  const buyNowSize = buyNowInitialSize || buyNowResolvedSize;
+  const resolvedSnapshotSize =
+    buyNowResolvedSize && buyNowResolvedSize.key === buyNowParamKey
+      ? buyNowResolvedSize.size
+      : undefined;
+  const buyNowSize: ProductSize | undefined =
+    buyNowSizeOverride && buyNowSizeOverride.key === buyNowParamKey
+      ? buyNowSizeOverride.size
+      : buyNowInitialSize ?? resolvedSnapshotSize;
 
   // Form state (Country defaults to India)
   const [rawForm, setRawForm] = useState<CheckoutFormState>({
@@ -293,10 +315,10 @@ export default function CheckoutPageClient() {
         if (!cancelled) {
           setBuyNowProduct(snapshot.product);
           setBuyNowError(null);
-          if (!buyNowInitialSize && snapshot.size) {
-            setBuyNowResolvedSize(snapshot.size);
+          const snapshotSize = sanitizeOrderSize(snapshot.size);
+          if (!buyNowInitialSize && snapshotSize) {
+            setBuyNowResolvedSize({ key: buyNowParamKey, size: snapshotSize });
           }
-          setBuyNowLoading(false);
         }
         return;
       }
@@ -308,7 +330,6 @@ export default function CheckoutPageClient() {
         if (!cancelled) {
           setBuyNowProduct(cached);
           setBuyNowError(null);
-          setBuyNowLoading(false);
         }
         return;
       }
@@ -318,7 +339,6 @@ export default function CheckoutPageClient() {
         await Promise.resolve();
         if (!cancelled) {
           setBuyNowError(null);
-          setBuyNowLoading(true);
         }
         const res = await fetch(`/api/products/${encodeURIComponent(targetId)}`, {
           method: "GET",
@@ -346,10 +366,6 @@ export default function CheckoutPageClient() {
           setBuyNowProduct(null);
           setBuyNowError("Unable to load product details. Please try again.");
         }
-      } finally {
-        if (!cancelled) {
-          setBuyNowLoading(false);
-        }
       }
     }
 
@@ -358,7 +374,7 @@ export default function CheckoutPageClient() {
     return () => {
       cancelled = true;
     };
-  }, [isBuyNowMode, buyNowProductId, buyNowInitialSize, productsById]);
+  }, [isBuyNowMode, buyNowProductId, buyNowInitialSize, buyNowParamKey, productsById]);
 
   const effectiveBuyNowProduct =
     isBuyNowMode && buyNowProduct?.id === buyNowProductId ? buyNowProduct : null;
@@ -374,20 +390,26 @@ export default function CheckoutPageClient() {
       if (!effectiveBuyNowProduct) return [];
       return [
         {
+          itemKey: makeCartItemKey(effectiveBuyNowProduct.id, buyNowSize ?? null),
           product: effectiveBuyNowProduct,
           quantity: buyNowQty,
-          size: buyNowSize || undefined,
+          size: buyNowSize,
         },
       ];
     }
 
-    return Object.entries(cartItems)
-      .map(([productId, quantity]) => {
-        const product = productsById[productId];
-        if (!product) return null;
-        return { product, quantity };
-      })
-      .filter((entry): entry is CheckoutLineItem => entry !== null);
+    const items: CheckoutLineItem[] = [];
+    for (const [itemKey, entry] of Object.entries(cartItems)) {
+      const product = productsById[entry.productId];
+      if (!product) continue;
+      items.push({
+        itemKey,
+        product,
+        quantity: entry.quantity,
+        size: entry.size ?? undefined,
+      });
+    }
+    return items;
   }, [
     isBuyNowMode,
     effectiveBuyNowProduct,
@@ -397,11 +419,15 @@ export default function CheckoutPageClient() {
     productsById,
   ]);
 
+  const hasMissingSize = useMemo(
+    () => checkoutItems.some((item) => !item.size),
+    [checkoutItems]
+  );
+
   const isLoadingItems = isBuyNowMode
     ? Boolean(buyNowProductId) &&
       !effectiveBuyNowProduct &&
-      !effectiveBuyNowError &&
-      (buyNowLoading || true)
+      !effectiveBuyNowError
     : isCartLoading ||
       (uniqueCount > 0 && isLoadingProducts && checkoutItems.length === 0);
 
@@ -571,7 +597,11 @@ export default function CheckoutPageClient() {
   );
 
   const handlePayNowClick = async () => {
-    if (paymentPhase !== "idle" || isCartMutating) return;
+    if (paymentPhase !== "idle" || isCartMutating || authLoading) return;
+    if (hasMissingSize) {
+      setPaymentError("Please select a size for every item before checkout.");
+      return;
+    }
     if (!validateForm()) return;
 
     setPaymentError(null);
@@ -760,7 +790,16 @@ export default function CheckoutPageClient() {
     }
   };
 
+  const [internationalError, setInternationalError] = useState<string | null>(null);
+
   const handleInternationalDmClick = () => {
+    setInternationalError(null);
+    if (hasMissingSize) {
+      setInternationalError(
+        "Please select a size for every item before sending your WhatsApp order."
+      );
+      return;
+    }
     if (!validateForm()) return;
     const message = buildWhatsappMessage("international");
     const url = `https://wa.me/${STORE_WHATSAPP_DIGITS}?text=${encodeURIComponent(
@@ -1334,7 +1373,7 @@ export default function CheckoutPageClient() {
 
                     return (
                       <div
-                        key={item.product.id}
+                        key={item.itemKey}
                         className="flex gap-3 p-3 rounded-xl bg-[#F7F5F0] border border-black/10"
                       >
                         <div className="w-16 aspect-[4/5] rounded-lg overflow-hidden bg-[#EFECE4] border border-black/15 shrink-0">
@@ -1355,10 +1394,47 @@ export default function CheckoutPageClient() {
                               {item.product.name}
                             </h3>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                              {item.size && (
-                                <span className="px-2 py-0.5 rounded bg-white border border-black/15 font-mono text-[10px] font-bold uppercase">
+                              {item.size ? (
+                                <span className="px-2 py-0.5 rounded bg-black text-[#FAF9F6] border border-black font-mono text-[10px] font-bold uppercase">
                                   Size: {item.size}
                                 </span>
+                              ) : (
+                                <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-400 font-mono text-[10px] font-bold uppercase text-amber-900">
+                                  <span>Size:</span>
+                                  <select
+                                    value=""
+                                    onChange={(e) => {
+                                      const picked = sanitizeOrderSize(
+                                        e.target.value
+                                      );
+                                      if (!picked) return;
+                                      setPaymentError(null);
+                                      setInternationalError(null);
+                                      if (isBuyNowMode) {
+                                        setBuyNowSizeOverride({
+                                          key: buyNowParamKey,
+                                          size: picked,
+                                        });
+                                      } else {
+                                        void updateItemSize(
+                                          item.itemKey,
+                                          picked
+                                        );
+                                      }
+                                    }}
+                                    aria-label={`Select size for ${item.product.name}`}
+                                    className="bg-transparent font-bold uppercase focus:outline-none cursor-pointer"
+                                  >
+                                    <option value="" disabled>
+                                      Select
+                                    </option>
+                                    {VALID_PRODUCT_SIZES.map((s) => (
+                                      <option key={s} value={s}>
+                                        {s}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
                               )}
                               <span className="px-2 py-0.5 rounded bg-white border border-black/10 font-mono text-[10px] uppercase text-black/75">
                                 {item.product.customizationMethod}
@@ -1474,7 +1550,7 @@ export default function CheckoutPageClient() {
                     <button
                       type="button"
                       onClick={() => void handlePayNowClick()}
-                      disabled={paymentPhase !== "idle" || isCartMutating}
+                      disabled={paymentPhase !== "idle" || isCartMutating || authLoading}
                       className="w-full py-4 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                     >
                       <span>
@@ -1524,6 +1600,23 @@ export default function CheckoutPageClient() {
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1">
+                    {internationalError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl bg-red-50 border border-red-300 px-3.5 py-2.5 text-xs font-mono text-red-800 flex items-start justify-between gap-2"
+                      >
+                        <span>{internationalError}</span>
+                        <button
+                          type="button"
+                          onClick={() => setInternationalError(null)}
+                          aria-label="Dismiss error"
+                          className="shrink-0 text-red-700 hover:text-red-900 cursor-pointer"
+                        >
+                          <CloseIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
                     <div className="rounded-xl bg-[#F7F5F0] border border-black/20 px-3.5 py-2.5 text-xs font-mono text-black">
                       International Payment Have DM — Online payment disabled
                       outside India.

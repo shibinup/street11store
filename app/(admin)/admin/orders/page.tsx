@@ -375,8 +375,6 @@ function AdminOrdersClient() {
                     {orders.map((order) => {
                       const phoneDisplay =
                         order.customer.phone || order.phone || "—";
-                      const firstItem = order.items[0];
-                      const extraCount = Math.max(0, order.items.length - 1);
 
                       return (
                         <tr
@@ -417,12 +415,34 @@ function AdminOrdersClient() {
                               {order.totalQuantity}{" "}
                               {order.totalQuantity === 1 ? "kit" : "kits"}
                             </p>
-                            {firstItem && (
-                              <p className="mt-0.5 text-xs text-black/70 max-w-[220px] truncate">
-                                {firstItem.quantity}× {firstItem.name}
-                                {firstItem.size ? ` (${firstItem.size})` : ""}
-                                {extraCount > 0 ? ` +${extraCount} more` : ""}
-                              </p>
+                            {order.items.length > 0 && (
+                              <ul className="mt-1 space-y-1 max-w-[260px]">
+                                {order.items.slice(0, 3).map((item, idx) => (
+                                  <li
+                                    key={`${item.productId}-${item.size ?? "none"}-${idx}`}
+                                    className="flex items-center gap-1.5 text-xs text-black/80"
+                                  >
+                                    <span className="truncate">
+                                      {item.quantity}× {item.name}
+                                    </span>
+                                    <span
+                                      className={`shrink-0 rounded border px-1.5 py-0.2 font-mono text-[10px] font-bold uppercase ${
+                                        item.size
+                                          ? "border-black bg-black text-[#FAF9F6]"
+                                          : "border-black/20 bg-[#EFECE4] text-black/60"
+                                      }`}
+                                    >
+                                      {item.size ? `Size: ${item.size}` : "No size"}
+                                    </span>
+                                  </li>
+                                ))}
+                                {order.items.length > 3 && (
+                                  <li className="font-mono text-[10px] text-black/60">
+                                    +{order.items.length - 3} more{" "}
+                                    {order.items.length - 3 === 1 ? "item" : "items"}
+                                  </li>
+                                )}
+                              </ul>
                             )}
                           </td>
 
@@ -475,8 +495,6 @@ function AdminOrdersClient() {
                 {orders.map((order) => {
                   const phoneDisplay =
                     order.customer.phone || order.phone || "—";
-                  const firstItem = order.items[0];
-                  const extraCount = Math.max(0, order.items.length - 1);
 
                   return (
                     <article
@@ -537,12 +555,34 @@ function AdminOrdersClient() {
                           WA: {order.customer.whatsapp || "—"} • Ph:{" "}
                           {phoneDisplay}
                         </p>
-                        {firstItem && (
-                          <p className="text-black/70 truncate">
-                            {firstItem.quantity}× {firstItem.name}
-                            {firstItem.size ? ` (${firstItem.size})` : ""}
-                            {extraCount > 0 ? ` +${extraCount} more` : ""}
-                          </p>
+                        {order.items.length > 0 && (
+                          <ul className="space-y-1 pt-1 border-t border-black/10">
+                            {order.items.slice(0, 3).map((item, idx) => (
+                              <li
+                                key={`${item.productId}-${item.size ?? "none"}-${idx}`}
+                                className="flex items-center justify-between gap-2 text-black/80"
+                              >
+                                <span className="truncate">
+                                  {item.quantity}× {item.name}
+                                </span>
+                                <span
+                                  className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${
+                                    item.size
+                                      ? "border-black bg-black text-[#FAF9F6]"
+                                      : "border-black/20 bg-white text-black/60"
+                                  }`}
+                                >
+                                  {item.size ? `Size: ${item.size}` : "No size"}
+                                </span>
+                              </li>
+                            ))}
+                            {order.items.length > 3 && (
+                              <li className="font-mono text-[10px] text-black/60">
+                                +{order.items.length - 3} more{" "}
+                                {order.items.length - 3 === 1 ? "item" : "items"}
+                              </li>
+                            )}
+                          </ul>
                         )}
                       </div>
 

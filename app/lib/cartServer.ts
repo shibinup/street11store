@@ -5,11 +5,14 @@ import { adminDb } from "@/app/lib/firebaseAdmin";
 import { getProductById } from "@/app/lib/shopProductsServer";
 import {
   MAX_CART_UNIQUE_ITEMS,
+  makeCartItemKey,
+  parseCartItemKey,
   sanitizeCartItemsMap,
   sanitizeCartQuantity,
   sanitizeProductId,
   type CartItemsMap,
 } from "@/app/types/cart";
+import { sanitizeOrderSize, type ProductSize } from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
 
 const USERS_COLLECTION = "users";
@@ -77,7 +80,7 @@ export async function getProductsMapByIds(
 }
 
 /**
- * Increments/adds `productId: quantity` entries inside `users/{uid}/cart/current`
+ * Increments/adds `{ productId, size, quantity }` entries inside `users/{uid}/cart/current`
  * under `items` using `set(..., { merge: true })` and `FieldValue.increment`.
  *
  * Automatically creates the `cart` subcollection and `current` document if missing,
@@ -94,14 +97,18 @@ export async function addToUserCart(
     return {};
   }
 
-  const incrementMap: Record<string, FieldValue> = {};
-  for (const [productId, quantity] of entries) {
-    incrementMap[productId] = FieldValue.increment(quantity);
+  const mergeMap: Record<string, unknown> = {};
+  for (const [itemKey, entry] of entries) {
+    mergeMap[itemKey] = {
+      productId: entry.productId,
+      size: entry.size,
+      quantity: FieldValue.increment(entry.quantity),
+    };
   }
 
   await getUserCartDocRef(uid).set(
     {
-      items: incrementMap,
+      items: mergeMap,
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }
@@ -111,17 +118,26 @@ export async function addToUserCart(
 }
 
 /**
- * Sets an exact quantity for `productId` inside `users/{uid}/cart/current`.
- * When `quantity <= 0`, deletes that product key from `items` with 0 Firestore reads.
+ * Sets an exact quantity for `itemKey` (or `productId` + optional `size`) inside
+ * `users/{uid}/cart/current`. When `quantity <= 0`, deletes that key with 0 Firestore reads.
  */
 export async function setUserCartItemQuantity(
   uid: string,
-  rawProductId: string,
-  rawQuantity: number
-): Promise<{ productId: string; quantity: number } | null> {
-  const productId = sanitizeProductId(rawProductId);
-  if (!productId) return null;
+  rawItemKeyOrProductId: string,
+  rawQuantity: number,
+  rawSize?: unknown
+): Promise<{
+  itemKey: string;
+  productId: string;
+  size: ProductSize | null;
+  quantity: number;
+} | null> {
+  const parsed = parseCartItemKey(rawItemKeyOrProductId);
+  if (!parsed) return null;
 
+  const explicitSize = sanitizeOrderSize(rawSize);
+  const size = explicitSize ?? parsed.size;
+  const itemKey = makeCartItemKey(parsed.productId, size);
   const quantity = sanitizeCartQuantity(rawQuantity, { allowZero: true });
   const cartRef = getUserCartDocRef(uid);
 
@@ -129,26 +145,105 @@ export async function setUserCartItemQuantity(
     await cartRef.set(
       {
         items: {
-          [productId]: FieldValue.delete(),
+          [itemKey]: FieldValue.delete(),
         },
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true }
     );
-    return { productId, quantity: 0 };
+    return { itemKey, productId: parsed.productId, size, quantity: 0 };
   }
 
   await cartRef.set(
     {
       items: {
-        [productId]: quantity,
+        [itemKey]: {
+          productId: parsed.productId,
+          size,
+          quantity,
+        },
       },
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true }
   );
 
-  return { productId, quantity };
+  return { itemKey, productId: parsed.productId, size, quantity };
+}
+
+/**
+ * Changes the size of an existing cart line item atomically in 0 Firestore reads and 1 write.
+ * Deletes `oldItemKey` and increments `newItemKey` so duplicate product+size entries merge cleanly.
+ */
+export async function changeUserCartItemSize(params: {
+  uid: string;
+  oldItemKey: string;
+  newSize: unknown;
+  quantity: number;
+}): Promise<{
+  oldItemKey: string;
+  newItemKey: string;
+  productId: string;
+  size: ProductSize;
+  quantity: number;
+} | null> {
+  const parsedOld = parseCartItemKey(params.oldItemKey);
+  const newSize = sanitizeOrderSize(params.newSize);
+  const quantity = sanitizeCartQuantity(params.quantity);
+
+  if (!parsedOld || !newSize || quantity <= 0) {
+    return null;
+  }
+
+  const oldItemKey = makeCartItemKey(parsedOld.productId, parsedOld.size);
+  const newItemKey = makeCartItemKey(parsedOld.productId, newSize);
+  const cartRef = getUserCartDocRef(params.uid);
+
+  if (oldItemKey === newItemKey) {
+    await cartRef.set(
+      {
+        items: {
+          [newItemKey]: {
+            productId: parsedOld.productId,
+            size: newSize,
+            quantity,
+          },
+        },
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return {
+      oldItemKey,
+      newItemKey,
+      productId: parsedOld.productId,
+      size: newSize,
+      quantity,
+    };
+  }
+
+  await cartRef.set(
+    {
+      items: {
+        [oldItemKey]: FieldValue.delete(),
+        [newItemKey]: {
+          productId: parsedOld.productId,
+          size: newSize,
+          quantity: FieldValue.increment(quantity),
+        },
+      },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true }
+  );
+
+  return {
+    oldItemKey,
+    newItemKey,
+    productId: parsedOld.productId,
+    size: newSize,
+    quantity,
+  };
 }
 
 /**

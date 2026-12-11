@@ -13,6 +13,7 @@ import {
 import {
   MAX_CART_ITEM_QTY,
   MAX_CART_UNIQUE_ITEMS,
+  makeCartItemKey,
   sanitizeCartQuantity,
   sanitizeProductId,
 } from "@/app/types/cart";
@@ -24,6 +25,7 @@ import {
   type OrderCustomerDetails,
   type OrderDocument,
   type OrderLineItem,
+  type ProductSize,
 } from "@/app/types/order";
 
 const ORDERS_COLLECTION = "orders";
@@ -204,10 +206,19 @@ async function resolveAuthoritativeOrderItems(params: {
       };
     }
 
+    if (!size) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Please select a valid product size (S, M, L, XL, 2XL).",
+      };
+    }
+
     requestedItems.push({ productId, quantity, size });
   } else {
-    // Cart mode: build map of optional client size hints
-    const clientSizes = new Map<string, string | undefined>();
+    // Cart mode: parse client-submitted items (including sizes)
+    const clientSizesByKey = new Map<string, ProductSize>();
+    const clientSizesByProduct = new Map<string, ProductSize>();
     const clientItems: CreateOrderItemInput[] = [];
 
     if (Array.isArray(params.rawItems)) {
@@ -218,7 +229,12 @@ async function resolveAuthoritativeOrderItems(params: {
         const quantity = sanitizeCartQuantity(record.quantity ?? 1);
         const size = sanitizeOrderSize(record.size);
         if (productId && quantity > 0) {
-          clientSizes.set(productId, size);
+          if (size) {
+            clientSizesByKey.set(makeCartItemKey(productId, size), size);
+            if (!clientSizesByProduct.has(productId)) {
+              clientSizesByProduct.set(productId, size);
+            }
+          }
           clientItems.push({ productId, quantity, size });
         }
       }
@@ -236,14 +252,27 @@ async function resolveAuthoritativeOrderItems(params: {
         };
       }
 
-      for (const [productId, quantity] of serverEntries.slice(
+      for (const [itemKey, entry] of serverEntries.slice(
         0,
         MAX_CART_UNIQUE_ITEMS
       )) {
+        const resolvedSize =
+          entry.size ??
+          clientSizesByKey.get(itemKey) ??
+          clientSizesByProduct.get(entry.productId);
+
+        if (!resolvedSize) {
+          return {
+            ok: false,
+            status: 400,
+            error: "Please select a size for every item in your cart before checkout.",
+          };
+        }
+
         requestedItems.push({
-          productId,
-          quantity,
-          size: clientSizes.get(productId),
+          productId: entry.productId,
+          quantity: entry.quantity,
+          size: resolvedSize,
         });
       }
     } else {
@@ -255,17 +284,25 @@ async function resolveAuthoritativeOrderItems(params: {
           error: "Your cart is empty.",
         };
       }
-      // Deduplicate by productId
+      // Deduplicate by (productId, size) so different sizes of the same kit stay separate
       const deduped = new Map<string, CreateOrderItemInput>();
       for (const item of clientItems) {
-        const existing = deduped.get(item.productId);
+        if (!item.size) {
+          return {
+            ok: false,
+            status: 400,
+            error: "Please select a size for every item in your cart before checkout.",
+          };
+        }
+        const key = makeCartItemKey(item.productId, item.size);
+        const existing = deduped.get(key);
         if (existing) {
           existing.quantity = Math.min(
             MAX_CART_ITEM_QTY,
             existing.quantity + item.quantity
           );
         } else {
-          deduped.set(item.productId, { ...item });
+          deduped.set(key, { ...item });
         }
       }
       requestedItems.push(...deduped.values());
@@ -273,8 +310,11 @@ async function resolveAuthoritativeOrderItems(params: {
   }
 
   // Fetch live product documents directly from Firestore (bypassing stale caches for price integrity)
-  const productRefs = requestedItems.map((item) =>
-    adminDb.collection(PRODUCTS_COLLECTION).doc(item.productId)
+  const uniqueProductIds = Array.from(
+    new Set(requestedItems.map((item) => item.productId))
+  );
+  const productRefs = uniqueProductIds.map((productId) =>
+    adminDb.collection(PRODUCTS_COLLECTION).doc(productId)
   );
   const snapshots = await adminDb.getAll(...productRefs);
   const snapMap = new Map(snapshots.map((snap) => [snap.id, snap]));

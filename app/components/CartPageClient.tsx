@@ -14,13 +14,16 @@ import {
   TruckIcon,
 } from "@/app/components/icons";
 import { MAX_CART_ITEM_QTY } from "@/app/types/cart";
+import { VALID_PRODUCT_SIZES, type ProductSize } from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
 
 interface ResolvedCartEntry {
+  itemKey: string;
   productId: string;
+  size: ProductSize | null;
   quantity: number;
   product: ShopProduct | null | undefined;
 }
@@ -39,6 +42,7 @@ export default function CartPageClient() {
     error,
     isGuest,
     updateQuantity,
+    updateItemSize,
     removeItem,
     clearCart,
     ensureProductsLoaded,
@@ -59,49 +63,59 @@ export default function CartPageClient() {
 
   const entries: ResolvedCartEntry[] = useMemo(
     () =>
-      Object.entries(items).map(([productId, quantity]) => ({
-        productId,
-        quantity,
+      Object.entries(items).map(([itemKey, entry]) => ({
+        itemKey,
+        productId: entry.productId,
+        size: entry.size,
+        quantity: entry.quantity,
         product:
-          productId in productsById ? productsById[productId] : undefined,
+          entry.productId in productsById
+            ? productsById[entry.productId]
+            : undefined,
       })),
     [items, productsById]
   );
 
-  const { subtotal, availableItemCount, unavailableCount } = useMemo(() => {
-    let total = 0;
-    let available = 0;
-    let unavailable = 0;
+  const { subtotal, availableItemCount, unavailableCount, missingSizeCount } =
+    useMemo(() => {
+      let total = 0;
+      let available = 0;
+      let unavailable = 0;
+      let missingSize = 0;
 
-    for (const entry of entries) {
-      if (entry.product === null) {
-        unavailable += 1;
-        continue;
+      for (const entry of entries) {
+        if (entry.product === null) {
+          unavailable += 1;
+          continue;
+        }
+        if (entry.product) {
+          total += entry.product.price * entry.quantity;
+          available += entry.quantity;
+          if (!entry.size) {
+            missingSize += 1;
+          }
+        }
       }
-      if (entry.product) {
-        total += entry.product.price * entry.quantity;
-        available += entry.quantity;
-      }
-    }
 
-    return {
-      subtotal: total,
-      availableItemCount: available,
-      unavailableCount: unavailable,
-    };
-  }, [entries]);
+      return {
+        subtotal: total,
+        availableItemCount: available,
+        unavailableCount: unavailable,
+        missingSizeCount: missingSize,
+      };
+    }, [entries]);
 
-  const handleQtyInput = (productId: string, rawValue: string) => {
+  const handleQtyInput = (itemKey: string, rawValue: string) => {
     const digits = rawValue.replace(/\D/g, "");
     if (!digits) {
-      void updateQuantity(productId, 1);
+      void updateQuantity(itemKey, 1);
       return;
     }
     const parsed = Math.min(
       MAX_CART_ITEM_QTY,
       Math.max(1, Number.parseInt(digits, 10))
     );
-    void updateQuantity(productId, parsed);
+    void updateQuantity(itemKey, parsed);
   };
 
   return (
@@ -318,12 +332,12 @@ export default function CartPageClient() {
                 )}
               </div>
 
-              {entries.map(({ productId, quantity, product }) => {
+              {entries.map(({ itemKey, productId, size, quantity, product }) => {
                 // Loading product metadata from /api/cart/products
                 if (product === undefined) {
                   return (
                     <div
-                      key={productId}
+                      key={itemKey}
                       className="rounded-2xl bg-white border border-black/15 p-4 sm:p-5 flex gap-4 animate-pulse"
                     >
                       <div className="w-24 sm:w-28 aspect-[4/5] rounded-xl bg-[#EFECE4] shrink-0" />
@@ -341,7 +355,7 @@ export default function CartPageClient() {
                 if (product === null) {
                   return (
                     <div
-                      key={productId}
+                      key={itemKey}
                       className="rounded-2xl bg-[#EFECE4]/70 border-2 border-black/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                       <div className="space-y-1">
@@ -352,13 +366,14 @@ export default function CartPageClient() {
                           Kit No Longer Available
                         </h3>
                         <p className="font-mono text-xs text-black/65">
-                          Product ID: {productId} • Qty: {quantity}
+                          Product ID: {productId}
+                          {size ? ` • Size: ${size}` : ""} • Qty: {quantity}
                         </p>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => void removeItem(productId)}
+                        onClick={() => void removeItem(itemKey)}
                         className="self-start sm:self-center px-4 py-2 rounded-xl bg-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-lg uppercase tracking-wider transition-all cursor-pointer"
                       >
                         Remove Item
@@ -374,7 +389,7 @@ export default function CartPageClient() {
 
                 return (
                   <article
-                    key={productId}
+                    key={itemKey}
                     className="rounded-2xl bg-white border-2 border-black/15 hover:border-black/40 transition-colors p-3.5 sm:p-5 shadow-xs"
                   >
                     <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
@@ -400,6 +415,15 @@ export default function CartPageClient() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
+                                {size ? (
+                                  <span className="px-2 py-0.5 rounded bg-black border border-black font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF9F6]">
+                                    Size: {size}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-400 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800">
+                                    Select Size Required
+                                  </span>
+                                )}
                                 <span className="px-2 py-0.5 rounded bg-[#EFECE4] border border-black/15 font-mono text-[10px] font-bold uppercase tracking-wider text-black">
                                   {product.customizationMethod}
                                 </span>
@@ -424,7 +448,7 @@ export default function CartPageClient() {
                             {/* REMOVE BUTTON */}
                             <button
                               type="button"
-                              onClick={() => void removeItem(productId)}
+                              onClick={() => void removeItem(itemKey)}
                               aria-label={`Remove ${product.name} from cart`}
                               className="w-9 h-9 rounded-xl border border-black/20 hover:border-black hover:bg-black hover:text-[#FAF9F6] flex items-center justify-center transition-all cursor-pointer shrink-0"
                             >
@@ -437,15 +461,15 @@ export default function CartPageClient() {
                           </p>
                         </div>
 
-                        {/* PRICE & QUANTITY STEPPER */}
+                        {/* PRICE, SIZE & QUANTITY STEPPER */}
                         <div className="pt-3 border-t border-black/10 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
                             <div className="inline-flex items-center rounded-xl border-2 border-black bg-[#FAF9F6] overflow-hidden">
                               <button
                                 type="button"
                                 onClick={() =>
                                   void updateQuantity(
-                                    productId,
+                                    itemKey,
                                     Math.max(1, quantity - 1)
                                   )
                                 }
@@ -462,7 +486,7 @@ export default function CartPageClient() {
                                 pattern="[0-9]*"
                                 value={quantity}
                                 onChange={(e) =>
-                                  handleQtyInput(productId, e.target.value)
+                                  handleQtyInput(itemKey, e.target.value)
                                 }
                                 aria-label={`Quantity for ${product.name}`}
                                 className="w-12 h-10 text-center font-bebas text-2xl bg-white border-x-2 border-black focus:outline-none focus:bg-[#F7F5F0]"
@@ -472,7 +496,7 @@ export default function CartPageClient() {
                                 type="button"
                                 onClick={() =>
                                   void updateQuantity(
-                                    productId,
+                                    itemKey,
                                     Math.min(MAX_CART_ITEM_QTY, quantity + 1)
                                   )
                                 }
@@ -483,6 +507,33 @@ export default function CartPageClient() {
                                 +
                               </button>
                             </div>
+
+                            <label className="inline-flex items-center gap-1.5 rounded-xl border-2 border-black/20 bg-[#FAF9F6] px-2.5 h-10">
+                              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-black/65">
+                                Size
+                              </span>
+                              <select
+                                value={size ?? ""}
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    void updateItemSize(itemKey, e.target.value);
+                                  }
+                                }}
+                                aria-label={`Size for ${product.name}`}
+                                className="bg-transparent font-bebas text-xl uppercase tracking-wider text-black focus:outline-none cursor-pointer"
+                              >
+                                {!size && (
+                                  <option value="" disabled>
+                                    Pick
+                                  </option>
+                                )}
+                                {VALID_PRODUCT_SIZES.map((s) => (
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
 
                             <span className="font-mono text-xs text-black/65">
                               ₹{product.price.toLocaleString("en-IN")} each
@@ -556,10 +607,17 @@ export default function CartPageClient() {
                 </dl>
 
                 <div className="space-y-2.5 pt-1">
+                  {missingSizeCount > 0 && (
+                    <p className="font-mono text-xs bg-amber-50 border border-amber-300 rounded-xl px-3 py-2 text-amber-900">
+                      Please select a size for all items before proceeding to
+                      checkout.
+                    </p>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => router.push("/checkout?mode=cart")}
-                    disabled={availableItemCount === 0}
+                    disabled={availableItemCount === 0 || missingSizeCount > 0}
                     className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                   >
                     <span>Proceed to Checkout</span>

@@ -20,6 +20,9 @@ import {
 import {
   MAX_CART_ITEM_QTY,
   MAX_CART_UNIQUE_ITEMS,
+  makeCartItemKey,
+  parseCartItemKey,
+  sanitizeCartItemKey,
   sanitizeCartItemsMap,
   sanitizeCartQuantity,
   sanitizeProductId,
@@ -27,6 +30,7 @@ import {
   type CartItemsMap,
   type CartProductsApiResponse,
 } from "@/app/types/cart";
+import { sanitizeOrderSize, type ProductSize } from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
 
 interface CartContextValue {
@@ -39,9 +43,17 @@ interface CartContextValue {
   isMutating: boolean;
   error: string | null;
   isGuest: boolean;
-  addToCart: (product: ShopProduct | string, quantity?: number) => Promise<boolean>;
-  updateQuantity: (productId: string, quantity: number) => Promise<void>;
-  removeItem: (productId: string) => Promise<void>;
+  addToCart: (
+    product: ShopProduct | string,
+    quantity?: number,
+    size?: ProductSize | string
+  ) => Promise<boolean>;
+  updateQuantity: (itemKey: string, quantity: number) => Promise<void>;
+  updateItemSize: (
+    itemKey: string,
+    newSize: ProductSize | string
+  ) => Promise<void>;
+  removeItem: (itemKey: string) => Promise<void>;
   clearCart: (options?: { skipRemote?: boolean }) => Promise<void>;
   ensureProductsLoaded: () => Promise<void>;
   refreshCart: () => Promise<void>;
@@ -214,7 +226,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const totalItems = useMemo(
     () =>
       Object.values(items).reduce(
-        (sum, qty) => sum + (Number.isFinite(qty) && qty > 0 ? qty : 0),
+        (sum, entry) =>
+          sum +
+          (Number.isFinite(entry.quantity) && entry.quantity > 0
+            ? entry.quantity
+            : 0),
         0
       ),
     [items]
@@ -227,7 +243,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
    * Backend uses `unstable_cache` per product ID to eliminate unnecessary Firestore reads.
    */
   const ensureProductsLoaded = useCallback(async () => {
-    const ids = Object.keys(items);
+    const ids = Array.from(
+      new Set(Object.values(items).map((entry) => entry.productId))
+    );
     const missing = ids.filter(
       (id) =>
         !(id in productsByIdRef.current) &&
@@ -284,40 +302,56 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    async (productOrId: ShopProduct | string, rawQuantity = 1) => {
+    async (
+      productOrId: ShopProduct | string,
+      rawQuantity = 1,
+      rawSize?: ProductSize | string
+    ) => {
       setError(null);
       const productObj = typeof productOrId === "string" ? null : productOrId;
       const productId = sanitizeProductId(
         typeof productOrId === "string" ? productOrId : productOrId.id
       );
       const quantity = sanitizeCartQuantity(rawQuantity);
+      const size = sanitizeOrderSize(rawSize);
 
-      if (!productId || quantity <= 0) {
-        setError("Invalid product or quantity.");
+      if (!productId || quantity <= 0 || !size) {
+        setError("Please select a valid product, size, and quantity.");
         return false;
       }
+
+      const itemKey = makeCartItemKey(productId, size);
 
       if (productObj) {
         mergeProductsIntoCache({ [productId]: productObj });
       }
 
       if (!user) {
+        let exceededLimit = false;
         setGuestItems((prev) => {
-          const currentQty = prev[productId] ?? 0;
+          const currentQty = prev[itemKey]?.quantity ?? 0;
           if (
             currentQty === 0 &&
             Object.keys(prev).length >= MAX_CART_UNIQUE_ITEMS
           ) {
-            setError(`Cart can hold at most ${MAX_CART_UNIQUE_ITEMS} items.`);
+            exceededLimit = true;
             return prev;
           }
           const next: CartItemsMap = {
             ...prev,
-            [productId]: Math.min(MAX_CART_ITEM_QTY, currentQty + quantity),
+            [itemKey]: {
+              productId,
+              size,
+              quantity: Math.min(MAX_CART_ITEM_QTY, currentQty + quantity),
+            },
           };
           writeGuestCart(next);
           return next;
         });
+        if (exceededLimit) {
+          setError(`Cart can hold at most ${MAX_CART_UNIQUE_ITEMS} items.`);
+          return false;
+        }
         return true;
       }
 
@@ -326,7 +360,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
 
       if (
-        !(productId in previous) &&
+        !(itemKey in previous) &&
         Object.keys(previous).length >= MAX_CART_UNIQUE_ITEMS
       ) {
         setError(`Cart can hold at most ${MAX_CART_UNIQUE_ITEMS} items.`);
@@ -335,10 +369,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
       const optimistic: CartItemsMap = {
         ...previous,
-        [productId]: Math.min(
-          MAX_CART_ITEM_QTY,
-          (previous[productId] ?? 0) + quantity
-        ),
+        [itemKey]: {
+          productId,
+          size,
+          quantity: Math.min(
+            MAX_CART_ITEM_QTY,
+            (previous[itemKey]?.quantity ?? 0) + quantity
+          ),
+        },
       };
 
       queryClient.setQueryData(queryKey, optimistic);
@@ -352,7 +390,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             "Content-Type": "application/json",
             Authorization: `Bearer ${idToken}`,
           },
-          body: JSON.stringify({ productId, quantity }),
+          body: JSON.stringify({ productId, quantity, size }),
         });
 
         const body = (await res
@@ -378,20 +416,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateQuantity = useCallback(
-    async (rawProductId: string, rawQuantity: number) => {
+    async (rawItemKey: string, rawQuantity: number) => {
       setError(null);
-      const productId = sanitizeProductId(rawProductId);
-      if (!productId) return;
+      const itemKey = sanitizeCartItemKey(rawItemKey);
+      const parsed = parseCartItemKey(rawItemKey);
+      if (!itemKey || !parsed) return;
 
       const quantity = sanitizeCartQuantity(rawQuantity, { allowZero: true });
 
       if (!user) {
         setGuestItems((prev) => {
+          const existing = prev[itemKey];
+          if (!existing && quantity <= 0) return prev;
           const next = { ...prev };
           if (quantity <= 0) {
-            delete next[productId];
+            delete next[itemKey];
           } else {
-            next[productId] = quantity;
+            next[itemKey] = {
+              productId: existing?.productId ?? parsed.productId,
+              size: existing?.size ?? parsed.size,
+              quantity,
+            };
           }
           writeGuestCart(next);
           return next;
@@ -403,22 +448,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const previous =
         queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
 
+      const existing = previous[itemKey];
       const optimistic = { ...previous };
       if (quantity <= 0) {
-        delete optimistic[productId];
+        delete optimistic[itemKey];
       } else {
-        optimistic[productId] = quantity;
+        optimistic[itemKey] = {
+          productId: existing?.productId ?? parsed.productId,
+          size: existing?.size ?? parsed.size,
+          quantity,
+        };
       }
       queryClient.setQueryData(queryKey, optimistic);
 
-      const existingPending = qtyDebounceRef.current.get(productId);
+      const existingPending = qtyDebounceRef.current.get(itemKey);
       if (existingPending) {
         clearTimeout(existingPending.timer);
-        qtyDebounceRef.current.delete(productId);
+        qtyDebounceRef.current.delete(itemKey);
       }
 
       const commitPatch = async () => {
-        qtyDebounceRef.current.delete(productId);
+        qtyDebounceRef.current.delete(itemKey);
         setPendingMutations((c) => c + 1);
         try {
           const idToken = await user.getIdToken();
@@ -428,7 +478,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
               "Content-Type": "application/json",
               Authorization: `Bearer ${idToken}`,
             },
-            body: JSON.stringify({ productId, quantity }),
+            body: JSON.stringify({
+              itemKey,
+              productId: existing?.productId ?? parsed.productId,
+              size: existing?.size ?? parsed.size ?? undefined,
+              quantity,
+            }),
             keepalive: true,
           });
 
@@ -453,7 +508,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         void commitPatch();
       }, 220);
 
-      qtyDebounceRef.current.set(productId, {
+      qtyDebounceRef.current.set(itemKey, {
         timer,
         flush: () => {
           void commitPatch();
@@ -463,23 +518,117 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [user, queryClient]
   );
 
-  const removeItem = useCallback(
-    async (rawProductId: string) => {
+  const updateItemSize = useCallback(
+    async (rawItemKey: string, rawNewSize: ProductSize | string) => {
       setError(null);
-      const productId = sanitizeProductId(rawProductId);
-      if (!productId) return;
+      const oldItemKey = sanitizeCartItemKey(rawItemKey);
+      const parsed = parseCartItemKey(rawItemKey);
+      const newSize = sanitizeOrderSize(rawNewSize);
+      if (!oldItemKey || !parsed || !newSize) return;
 
-      const existingPending = qtyDebounceRef.current.get(productId);
+      const existingPending = qtyDebounceRef.current.get(oldItemKey);
       if (existingPending) {
         clearTimeout(existingPending.timer);
-        qtyDebounceRef.current.delete(productId);
+        qtyDebounceRef.current.delete(oldItemKey);
       }
 
       if (!user) {
         setGuestItems((prev) => {
-          if (!(productId in prev)) return prev;
+          const current = prev[oldItemKey];
+          if (!current) return prev;
+          const newItemKey = makeCartItemKey(current.productId, newSize);
+          if (newItemKey === oldItemKey && current.size === newSize) {
+            return prev;
+          }
           const next = { ...prev };
-          delete next[productId];
+          delete next[oldItemKey];
+          const existingTargetQty = next[newItemKey]?.quantity ?? 0;
+          next[newItemKey] = {
+            productId: current.productId,
+            size: newSize,
+            quantity: Math.min(
+              MAX_CART_ITEM_QTY,
+              existingTargetQty + current.quantity
+            ),
+          };
+          writeGuestCart(next);
+          return next;
+        });
+        return;
+      }
+
+      const queryKey = getUserCartQueryKey(user.uid);
+      const previous =
+        queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
+      const current = previous[oldItemKey];
+      if (!current) return;
+
+      const newItemKey = makeCartItemKey(current.productId, newSize);
+      if (newItemKey === oldItemKey && current.size === newSize) return;
+
+      const optimistic = { ...previous };
+      delete optimistic[oldItemKey];
+      const existingTargetQty = optimistic[newItemKey]?.quantity ?? 0;
+      optimistic[newItemKey] = {
+        productId: current.productId,
+        size: newSize,
+        quantity: Math.min(
+          MAX_CART_ITEM_QTY,
+          existingTargetQty + current.quantity
+        ),
+      };
+      queryClient.setQueryData(queryKey, optimistic);
+      setPendingMutations((c) => c + 1);
+
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch("/api/cart", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            oldItemKey,
+            newSize,
+            quantity: current.quantity,
+          }),
+        });
+
+        const body = (await res
+          .json()
+          .catch(() => null)) as { success?: boolean; error?: string } | null;
+
+        if (!res.ok || !body?.success) {
+          throw new Error(body?.error || "Failed to update size.");
+        }
+      } catch (err) {
+        queryClient.setQueryData(queryKey, previous);
+        setError(err instanceof Error ? err.message : "Failed to update size.");
+      } finally {
+        setPendingMutations((c) => Math.max(0, c - 1));
+      }
+    },
+    [user, queryClient]
+  );
+
+  const removeItem = useCallback(
+    async (rawItemKey: string) => {
+      setError(null);
+      const itemKey = sanitizeCartItemKey(rawItemKey);
+      if (!itemKey) return;
+
+      const existingPending = qtyDebounceRef.current.get(itemKey);
+      if (existingPending) {
+        clearTimeout(existingPending.timer);
+        qtyDebounceRef.current.delete(itemKey);
+      }
+
+      if (!user) {
+        setGuestItems((prev) => {
+          if (!(itemKey in prev)) return prev;
+          const next = { ...prev };
+          delete next[itemKey];
           writeGuestCart(next);
           return next;
         });
@@ -491,14 +640,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         queryClient.getQueryData<CartItemsMap>(queryKey) ?? {};
 
       const optimistic = { ...previous };
-      delete optimistic[productId];
+      delete optimistic[itemKey];
       queryClient.setQueryData(queryKey, optimistic);
       setPendingMutations((c) => c + 1);
 
       try {
         const idToken = await user.getIdToken();
         const res = await fetch(
-          `/api/cart?productId=${encodeURIComponent(productId)}`,
+          `/api/cart?itemKey=${encodeURIComponent(itemKey)}`,
           {
             method: "DELETE",
             headers: {
@@ -606,6 +755,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       isGuest: !user,
       addToCart,
       updateQuantity,
+      updateItemSize,
       removeItem,
       clearCart,
       ensureProductsLoaded,
@@ -625,6 +775,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       user,
       addToCart,
       updateQuantity,
+      updateItemSize,
       removeItem,
       clearCart,
       ensureProductsLoaded,
