@@ -46,7 +46,7 @@ const FALLBACK_IMG =
  * NOTE: quality values used below (90) must be listed in
  * next.config.js -> images.qualities (see instructions).
  */
-const HERO_IMAGE = "/hero4.png";
+const HERO_IMAGE = "/hero.jpg";
 const HERO_QUALITY = 90;
 
 interface SleeveCategory {
@@ -417,52 +417,51 @@ export default function UserHomePage() {
           Full-width responsive banner (sharp / high quality)
       ========================================================= */}
 
-      <section
-        id="hero"
-        aria-label="Street 11 hero banner"
-        className="relative w-full h-[72svh] min-h-[460px] max-h-[820px] sm:h-[78svh] lg:h-[88svh] overflow-hidden bg-[#1a1a1a]"
-      >
-        <Image
-          src={HERO_IMAGE}
-          alt="Street 11 football kits"
-          fill
-          priority
-          fetchPriority="high"
-          quality={HERO_QUALITY}
-          sizes="100vw"
-          className="object-cover object-[50%_50%] md:object-[65%_50%] lg:object-[68%_50%]"
-          style={{ imageRendering: "auto" }}
-        />
+<section
+  id="hero"
+  aria-label="Street 11 hero banner"
+  className="relative w-full overflow-hidden bg-[#1a1a1a]"
+>
+  <Image
+    src="/hero4.png"
+    alt="Hero"
+    width={1672}
+    height={941}
+    priority
+    quality={100}
+    sizes="100vw"
+    className="w-full h-auto block"
+  />
 
-        {/* Legibility gradient: darker at the bottom and left, image stays visible */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-black/10 md:bg-gradient-to-r md:from-black/65 md:via-black/25 md:to-transparent"
-        />
+  {/* Legibility gradient */}
+  <div
+    aria-hidden="true"
+    className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/10 md:bg-gradient-to-r md:from-black/65 md:via-black/25 md:to-transparent"
+  />
 
-        <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-end md:items-center pb-12 sm:pb-16 md:pb-0">
-          <div className="max-w-xl lg:max-w-2xl text-white">
-            <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.3em] text-white/80 mb-3 sm:mb-4">
-              New Season &bull; Football Kits
-            </p>
+  {/* Text overlay positioned directly over the image */}
+  <div className="absolute inset-0 z-10 flex items-end md:items-center">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-5 sm:pb-12 md:pb-0">
+      <div className="max-w-xl lg:max-w-2xl text-white">
+        <p className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.25em] sm:tracking-[0.3em] text-white/80 mb-1.5 sm:mb-4">
+          New Season &bull; Football Kits
+        </p>
+        <h1
+          className={`${bebas.className} uppercase leading-[0.9] tracking-wide text-3xl sm:text-6xl lg:text-8xl`}
+          style={{ textShadow: "0 2px 16px rgba(0,0,0,0.35)" }}
+        >
+          Wear The Game. <br /> Own The Street.
+        </h1>
+        <p className="mt-2 sm:mt-6 text-xs sm:text-base text-white/85 leading-relaxed max-w-md">
+          Premium matchday jerseys,{" "}
+          <br className="hidden sm:inline" />
+          retro classics and fully custom kits
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
 
-            <h1
-              className={`${bebas.className} uppercase leading-[0.9] tracking-wide text-5xl sm:text-7xl lg:text-8xl`}
-              style={{ textShadow: "0 2px 16px rgba(0,0,0,0.35)" }}
-            >
-              Wear The Game.
-              <br />
-              Own The Street.
-            </h1>
-
-            <p className="mt-4 sm:mt-6 -ml-2 sm:ml-0 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
-              Premium matchday jerseys,{" "}
-              <br className="sm:hidden" />
-              retro classics and fully custom kits
-            </p>
-          </div>
-        </div>
-      </section>
 
       {/* =========================================================
           LATEST 10 PRODUCTS
