@@ -39,6 +39,16 @@ const FULL_COLLECTION_ROUTE = "/shop";
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
 
+/**
+ * HERO IMAGE
+ * For a sharp hero, the source file in /public should be at least
+ * 2560px wide (ideal: 3200-3840px wide), exported at high quality.
+ * NOTE: quality values used below (90) must be listed in
+ * next.config.js -> images.qualities (see instructions).
+ */
+const HERO_IMAGE = "/hero4.png";
+const HERO_QUALITY = 90;
+
 interface SleeveCategory {
   id: string;
   title: string;
@@ -404,7 +414,7 @@ export default function UserHomePage() {
     <div className="relative min-h-screen bg-[#F7F5F0] text-black selection:bg-black selection:text-[#F7F5F0] overflow-x-hidden">
       {/* =========================================================
           HERO
-          Full-width responsive banner using /public/hero.jpg
+          Full-width responsive banner (sharp / high quality)
       ========================================================= */}
 
       <section
@@ -413,13 +423,15 @@ export default function UserHomePage() {
         className="relative w-full h-[72svh] min-h-[460px] max-h-[820px] sm:h-[78svh] lg:h-[88svh] overflow-hidden bg-[#1a1a1a]"
       >
         <Image
-          src="/hero4.png"
+          src={HERO_IMAGE}
           alt="Street 11 football kits"
           fill
           priority
-          quality={100}
+          fetchPriority="high"
+          quality={HERO_QUALITY}
           sizes="100vw"
           className="object-cover object-[50%_50%] md:object-[65%_50%] lg:object-[68%_50%]"
+          style={{ imageRendering: "auto" }}
         />
 
         {/* Legibility gradient: darker at the bottom and left, image stays visible */}
@@ -443,11 +455,11 @@ export default function UserHomePage() {
               Own The Street.
             </h1>
 
- <p className="mt-4 sm:mt-6 -ml-2 sm:ml-0 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
-  Premium matchday jerseys,{" "}
-  <br className="sm:hidden" />
-  retro classics and fully custom kits
-</p>
+            <p className="mt-4 sm:mt-6 -ml-2 sm:ml-0 text-sm sm:text-base text-white/85 leading-relaxed max-w-md">
+              Premium matchday jerseys,{" "}
+              <br className="sm:hidden" />
+              retro classics and fully custom kits
+            </p>
           </div>
         </div>
       </section>
