@@ -40,12 +40,7 @@ const NAV_ITEMS: NavItem[] = [
     href: "/cart",
     subtitle: "Review Your Selected Jerseys & Checkout",
   },
-  {
-    id: 4,
-    label: "About Us",
-    href: "/about-us",
-    subtitle: "Our Story, Bespoke Craft & Verified Store Details",
-  },
+ 
   {
     id: 5,
     label: "Contact Us",
@@ -58,24 +53,6 @@ const NAV_ITEMS: NavItem[] = [
     href: "/tracking",
     subtitle: "Live Courier Milestones & Custom Print Status",
     tag: "LIVE STATUS",
-  },
-  {
-    id: 7,
-    label: "Return and exchange",
-    href: "/returns",
-    subtitle: "24-Hour Unboxing Verified Replacement Policy",
-  },
-  {
-    id: 8,
-    label: "Terms & Conditions",
-    href: "/terms",
-    subtitle: "Store Terms, Payments & Shipping Guidelines",
-  },
-  {
-    id: 9,
-    label: "Privacy Policy",
-    href: "/privacy-policy",
-    subtitle: "Data Protection & Razorpay Security",
   },
 ];
 
