@@ -413,7 +413,7 @@ export default function UserHomePage() {
         className="relative w-full h-[72svh] min-h-[460px] max-h-[820px] sm:h-[78svh] lg:h-[88svh] overflow-hidden bg-[#1a1a1a]"
       >
         <Image
-          src="/hero.png"
+          src="/hero3.jpg"
           alt="Street 11 football kits"
           fill
           priority
