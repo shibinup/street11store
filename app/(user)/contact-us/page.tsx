@@ -1,14 +1,21 @@
 
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
 
-import React from "react";
+export const metadata: Metadata = {
+  title: "Contact Us | Street 11 Store",
+  description:
+    "Contact Street 11 Store customer support via WhatsApp, phone, or email, and view our registered business address in Malappuram, Kerala, India.",
+};
 
 const CONTACT = {
   whatsapp: "919746642994",
   phone: "+919746642994",
+  phoneDisplay: "+91 9746642994",
   email: "street11storemlp@gmail.com",
   address:
-    "Street11 Store, KTMNA, Kavungal, Up Hill PO, MPM - 676505",
+    "Street11 Store, KTMNA, Kavungal, Up Hill PO, MPM - 676505, Malappuram, Kerala, India",
+  supportHours: "Monday – Saturday, 10:00 AM – 6:00 PM IST (Closed Sundays & Public Holidays)",
 };
 
 export default function ContactUsPage() {
@@ -218,11 +225,14 @@ export default function ContactUsPage() {
               </h2>
 
               <p className="text-sm sm:text-base text-black/65 leading-relaxed mt-6 max-w-xl">
-                Street11 Store, KTMNA, Kavungal, Up Hill PO,
-                MPM - 676505
+                {CONTACT.address}
               </p>
 
-              <div className="mt-7">
+              <p className="text-xs sm:text-sm font-mono text-black/60 mt-4">
+                Support Hours: {CONTACT.supportHours} • Replies within 24 working hours
+              </p>
+
+              <div className="mt-7 flex flex-wrap gap-3">
                 <a
                   href="https://www.google.com/maps/search/?api=1&query=Street11+Store+Kavungal+Up+Hill+PO+676505+Kerala+India"
                   target="_blank"
@@ -232,6 +242,18 @@ export default function ContactUsPage() {
                   View Location
                   <span>↗</span>
                 </a>
+                <Link
+                  href="/tracking"
+                  className="inline-flex items-center gap-3 px-6 py-3 rounded-lg border border-black/20 text-xs font-mono uppercase tracking-widest hover:bg-black hover:text-white transition-all duration-300"
+                >
+                  Shipping &amp; Tracking
+                </Link>
+                <Link
+                  href="/returns"
+                  className="inline-flex items-center gap-3 px-6 py-3 rounded-lg border border-black/20 text-xs font-mono uppercase tracking-widest hover:bg-black hover:text-white transition-all duration-300"
+                >
+                  Refund &amp; Return Policy
+                </Link>
               </div>
 
             </div>
@@ -260,7 +282,7 @@ export default function ContactUsPage() {
                       Phone
                     </p>
                     <a href={`tel:${CONTACT.phone}`} className="text-sm font-semibold">
-                      9746642994
+                      {CONTACT.phoneDisplay}
                     </a>
                   </div>
 
@@ -274,6 +296,15 @@ export default function ContactUsPage() {
                     >
                       {CONTACT.email}
                     </a>
+                  </div>
+
+                  <div className="border-t border-black/10 pt-4">
+                    <p className="text-[10px] font-mono uppercase tracking-widest text-black/45 mb-1">
+                      Support Hours
+                    </p>
+                    <p className="text-xs font-medium leading-relaxed text-black/80">
+                      {CONTACT.supportHours}
+                    </p>
                   </div>
 
                 </div>

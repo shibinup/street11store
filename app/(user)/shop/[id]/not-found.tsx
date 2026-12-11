@@ -17,10 +17,10 @@ export default function ProductNotFound() {
         </p>
 
         <Link
-          href="/collection"
+          href="/shop"
           className="inline-flex items-center justify-center w-full py-3.5 px-6 rounded-xl bg-black text-[#FAF9F6] hover:bg-neutral-800 font-bebas text-2xl uppercase tracking-wider transition-all"
         >
-          Back to Collection
+          Back to Shop
         </Link>
       </div>
     </div>

@@ -1,12 +1,17 @@
 
-"use client";
-
-import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
 import {
   ShieldIcon,
   RefreshIcon,
   CheckIcon,
 } from "@/app/components/icons";
+
+export const metadata: Metadata = {
+  title: "Refund, Return & Cancellation Policy | Street 11 Store",
+  description:
+    "Read Street 11 Store's refund, return, replacement, and order cancellation policy including the 24-hour unboxing video claim process and 5–7 working day refund timeline.",
+};
 
 const WHATSAPP_NUMBER = "919746642994";
 
@@ -404,6 +409,62 @@ export default function ReturnsPage() {
         </div>
       </section>
 
+      {/* REFUND & CANCELLATION POLICY */}
+      <section className="px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+        <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-5">
+          <article className="bg-white border border-black/10 rounded-2xl p-6 sm:p-8 space-y-3">
+            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-black/50">
+              05 / REFUNDS
+            </span>
+            <h2 className="font-bebas text-3xl sm:text-4xl uppercase tracking-wide text-black">
+              Refund Processing &amp; Timeline
+            </h2>
+            <div className="w-8 h-0.5 bg-black" />
+            <p className="text-xs sm:text-sm text-black/70 font-sans leading-relaxed">
+              When a verified claim (damaged, wrong, missing item, or
+              manufacturing defect supported by a continuous unboxing video) or
+              an approved pre-dispatch cancellation qualifies for a refund
+              instead of replacement, the refund is initiated within{" "}
+              <strong className="text-black">2 working days</strong> of claim
+              approval and credited to your{" "}
+              <strong className="text-black">
+                original Razorpay payment method
+              </strong>{" "}
+              (UPI, Card, Netbanking, or Wallet) within{" "}
+              <strong className="text-black">5–7 working days</strong>, subject
+              to your bank or payment provider&apos;s settlement cycle.
+            </p>
+          </article>
+
+          <article className="bg-white border border-black/10 rounded-2xl p-6 sm:p-8 space-y-3">
+            <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-black/50">
+              06 / CANCELLATIONS
+            </span>
+            <h2 className="font-bebas text-3xl sm:text-4xl uppercase tracking-wide text-black">
+              Order Cancellation Policy
+            </h2>
+            <div className="w-8 h-0.5 bg-black" />
+            <p className="text-xs sm:text-sm text-black/70 font-sans leading-relaxed">
+              You may request an order cancellation only{" "}
+              <strong className="text-black">
+                before production, customization, or dispatch begins
+              </strong>{" "}
+              by contacting us immediately on WhatsApp (+91 9746642994) or
+              emailing{" "}
+              <a
+                href="mailto:street11storemlp@gmail.com"
+                className="underline font-semibold text-black"
+              >
+                street11storemlp@gmail.com
+              </a>{" "}
+              with your Order ID. Once a custom embroidered/sublimated kit
+              enters production or a parcel is handed over to our courier
+              partner, the order cannot be cancelled.
+            </p>
+          </article>
+        </div>
+      </section>
+
       {/* WHATSAPP CONTACT */}
       <section className="px-4 sm:px-6 lg:px-8 pt-10 pb-20">
         <div className="max-w-5xl mx-auto">
@@ -415,7 +476,7 @@ export default function ReturnsPage() {
             </span>
 
             <h2 className="font-bebas text-4xl sm:text-5xl md:text-6xl uppercase tracking-wide mt-3">
-              We're Here To Help.
+              We&apos;re Here To Help.
             </h2>
 
             <p className="text-xs sm:text-sm text-black/60 font-sans max-w-lg mx-auto mt-3 leading-relaxed">
@@ -424,31 +485,40 @@ export default function ReturnsPage() {
               Make sure you have your unboxing video ready.
             </p>
 
-            <a
-              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappMessage}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-3 mt-7 w-full sm:w-auto px-7 sm:px-9 py-4 bg-black text-white rounded-lg hover:bg-black/80 transition-all duration-300 group"
-            >
-
-              <svg
-                className="w-5 h-5"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                aria-hidden="true"
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-7">
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappMessage}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-3 w-full sm:w-auto px-7 sm:px-9 py-4 bg-black text-white rounded-lg hover:bg-black/80 transition-all duration-300 group"
               >
-                <path d="M20.52 3.48A11.78 11.78 0 0 0 12.13 0C5.53 0 .16 5.36.16 11.96c0 2.11.55 4.17 1.59 5.99L.06 24l6.2-1.63a11.97 11.97 0 0 0 5.87 1.49h.01c6.6 0 11.96-5.36 11.96-11.96a11.88 11.88 0 0 0-3.58-8.42ZM12.14 21.83a9.91 9.91 0 0 1-5.05-1.38l-.36-.21-3.68.97.98-3.59-.24-.37a9.83 9.83 0 0 1-1.51-5.29c0-5.47 4.45-9.92 9.93-9.92a9.86 9.86 0 0 1 7.02 2.91 9.86 9.86 0 0 1 2.9 7.02c0 5.48-4.45 9.93-9.93 9.93Zm5.45-7.43c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.88-.78-1.48-1.74-1.66-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.1 3.2 5.09 4.49.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35Z" />
-              </svg>
 
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-widest">
-                Contact Us On WhatsApp
-              </span>
+                <svg
+                  className="w-5 h-5"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d="M20.52 3.48A11.78 11.78 0 0 0 12.13 0C5.53 0 .16 5.36.16 11.96c0 2.11.55 4.17 1.59 5.99L.06 24l6.2-1.63a11.97 11.97 0 0 0 5.87 1.49h.01c6.6 0 11.96-5.36 11.96-11.96a11.88 11.88 0 0 0-3.58-8.42ZM12.14 21.83a9.91 9.91 0 0 1-5.05-1.38l-.36-.21-3.68.97.98-3.59-.24-.37a9.83 9.83 0 0 1-1.51-5.29c0-5.47 4.45-9.92 9.93-9.92a9.86 9.86 0 0 1 7.02 2.91 9.86 9.86 0 0 1 2.9 7.02c0 5.48-4.45 9.93-9.93 9.93Zm5.45-7.43c-.3-.15-1.77-.87-2.04-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.47-.88-.78-1.48-1.74-1.66-2.04-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.49 0 1.47 1.07 2.89 1.22 3.09.15.2 2.1 3.2 5.09 4.49.71.31 1.26.5 1.69.64.71.23 1.36.2 1.87.12.57-.08 1.77-.72 2.02-1.42.25-.7.25-1.3.17-1.42-.07-.13-.27-.2-.57-.35Z" />
+                </svg>
 
-              <span className="font-mono text-xs text-white/60">
-                ↗
-              </span>
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-widest">
+                  Contact Us On WhatsApp
+                </span>
 
-            </a>
+                <span className="font-mono text-xs text-white/60">
+                  ↗
+                </span>
+
+              </a>
+
+              <Link
+                href="/contact-us"
+                className="inline-flex items-center justify-center w-full sm:w-auto px-7 py-4 bg-[#F7F5F0] border border-black/20 text-black rounded-lg text-xs sm:text-sm font-mono uppercase tracking-widest hover:border-black transition-all"
+              >
+                Contact Support
+              </Link>
+            </div>
 
             <p className="font-mono text-sm sm:text-base font-bold tracking-widest mt-5">
               9746642994

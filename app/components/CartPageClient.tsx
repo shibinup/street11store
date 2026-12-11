@@ -11,7 +11,6 @@ import {
   CloseIcon,
   GoogleIcon,
   RefreshIcon,
-  ShieldIcon,
   TruckIcon,
 } from "@/app/components/icons";
 import { MAX_CART_ITEM_QTY } from "@/app/types/cart";
@@ -48,6 +47,7 @@ export default function CartPageClient() {
   } = useCart();
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const showConfirmClear = confirmClear && uniqueCount > 0;
 
   // Resolve product details only for IDs missing from client cache
   useEffect(() => {
@@ -56,13 +56,6 @@ export default function CartPageClient() {
       void ensureProductsLoaded();
     }
   }, [isLoading, uniqueCount, ensureProductsLoaded]);
-
-  // Reset clear confirmation when cart becomes empty
-  useEffect(() => {
-    if (uniqueCount === 0) {
-      setConfirmClear(false);
-    }
-  }, [uniqueCount]);
 
   const entries: ResolvedCartEntry[] = useMemo(
     () =>
@@ -291,7 +284,7 @@ export default function CartPageClient() {
                   Cart Items ({uniqueCount})
                 </h2>
 
-                {!confirmClear ? (
+                {!showConfirmClear ? (
                   <button
                     type="button"
                     onClick={() => setConfirmClear(true)}

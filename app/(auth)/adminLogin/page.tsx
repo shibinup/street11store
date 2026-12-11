@@ -1,6 +1,6 @@
 "use client";
 
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "@/app/lib/firebase";
 
 import { useState } from "react";
@@ -37,21 +37,25 @@ export default function AdminLoginPage() {
         trimmedEmail,
         password
       );
-      const idTokenResult = await cred.user.getIdTokenResult(true);
+      const idToken = await cred.user.getIdToken(true);
       const response = await fetch("/api/adminLoginCheck", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({
-          idTokenResult,
+          idToken,
         }),
       });
 
-      await response.json();
+      const checkBody = (await response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
 
       if (!response.ok) {
-        throw new Error("Authentication failed.");
+        await signOut(auth);
+        throw new Error(checkBody?.message || "Authentication failed.");
       }
 
       setIsSuccess(true);

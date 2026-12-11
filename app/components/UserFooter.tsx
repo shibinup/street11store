@@ -25,7 +25,8 @@ export default function UserFooter() {
             </p>
 
             <p className="text-[11px] text-black/65 leading-relaxed font-mono">
-              Street11 Store, KTMNA, Kavungal, Up Hill PO, MPM - 676505
+              Street11 Store, KTMNA, Kavungal, Up Hill PO, Malappuram (MPM),
+              Kerala - 676505, India
             </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-black text-[10px] font-mono uppercase tracking-widest">
@@ -33,12 +34,85 @@ export default function UserFooter() {
               Pan-India Express Dispatch
             </div>
           </div>
-          {/* POLICIES & SUPPORT */}
+
+          {/* SHOP & QUICK LINKS */}
           <div>
             <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
-              Policies &amp; Support
+              Store &amp; Orders
             </h5>
             <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
+              <li>
+                <Link
+                  href="/"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Home
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/shop"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Shop Collection
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/cart"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Cart
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about-us"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/contact-us"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Contact Us
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* POLICIES */}
+          <div>
+            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
+              Policies
+            </h5>
+            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
+              <li>
+                <Link
+                  href="/tracking"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Shipping &amp; Delivery Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/returns"
+                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
+                >
+                  <span className="w-1 h-1 rounded-full bg-black" />
+                  Refund, Return &amp; Cancellation
+                </Link>
+              </li>
               <li>
                 <Link
                   href="/terms"
@@ -57,15 +131,15 @@ export default function UserFooter() {
                   Privacy Policy
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="/returns"
-                  className="hover:text-black hover:underline transition-colors flex items-center gap-1.5"
-                >
-                  <span className="w-1 h-1 rounded-full bg-black" />
-                  Return &amp; Exchange Policy
-                </Link>
-              </li>
+            </ul>
+          </div>
+
+          {/* CUSTOMER SUPPORT */}
+          <div>
+            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
+              Customer Support
+            </h5>
+            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
               <li>
                 <a
                   href="mailto:street11storemlp@gmail.com"
@@ -76,16 +150,27 @@ export default function UserFooter() {
               </li>
               <li>
                 <a
+                  href="tel:+919746642994"
+                  className="hover:text-black hover:underline transition-colors font-mono text-[11px] block"
+                >
+                  Phone: +91 9746642994
+                </a>
+              </li>
+              <li>
+                <a
                   href="https://wa.me/919746642994"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-black font-bold hover:underline font-mono text-[11px] block mt-1"
+                  className="text-black font-bold hover:underline font-mono text-[11px] block"
                 >
                   WhatsApp: +91 9746642994
                 </a>
               </li>
+              <li className="text-[11px] text-black/65 font-mono pt-1">
+                Mon – Sat • 10:00 AM – 6:00 PM IST
+              </li>
             </ul>
-          </div> 
+          </div>
         </div>
 
         {/* BOTTOM COPYRIGHT & LEGAL LINKS */}
@@ -108,6 +193,13 @@ export default function UserFooter() {
               Contact Us
             </Link>
             <span aria-hidden="true">•</span>
+            <Link
+              href="/tracking"
+              className="hover:text-black transition-colors"
+            >
+              Shipping Policy
+            </Link>
+            <span aria-hidden="true">•</span>
             <Link href="/terms" className="hover:text-black transition-colors">
               Terms &amp; Conditions
             </Link>
@@ -123,7 +215,7 @@ export default function UserFooter() {
               href="/returns"
               className="hover:text-black transition-colors"
             >
-              Return Policy
+              Refund &amp; Return Policy
             </Link>
           </div>
         </div>

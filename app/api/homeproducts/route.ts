@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { adminDb } from "@/app/lib/firebaseAdmin";
 
@@ -67,8 +67,8 @@ const getCachedProducts = unstable_cache(
         category: data.category || "Football Kits",
         customizationMethod: data.customizationMethod || "normal",
         description: data.description || "High-performance breathable matchday football kit.",
-        images: images.length > 0 ? images : [data.imageUrl || "/images/placeholder-kit.jpg"],
-        imageUrl: data.imageUrl || (images ?? ""),
+        images: images.length > 0 ? images : [data.imageUrl || "/hero.png"],
+        imageUrl: data.imageUrl || images[0] || "/hero.png",
         createdAt: normalizeDate(data.createdAt || data.timestamp),
       };
     });
@@ -80,7 +80,7 @@ const getCachedProducts = unstable_cache(
   }
 );
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const limit = 10;
     const products = await getCachedProducts(limit);

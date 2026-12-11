@@ -91,11 +91,14 @@ export default function ProductDetailClient({
     setQuantity(Math.max(MIN_QTY, parseInt(digits, 10)));
   };
 
-  const selection: PurchaseSelection = {
-    product,
-    size: selectedSize,
-    quantity,
-  };
+  const selection = useMemo<PurchaseSelection>(
+    () => ({
+      product,
+      size: selectedSize,
+      quantity,
+    }),
+    [product, selectedSize, quantity]
+  );
 
   const handleAddToCartClick = useCallback(async () => {
     if (onAddToCart) {

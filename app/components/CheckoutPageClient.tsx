@@ -11,7 +11,6 @@ import {
   CartIcon,
   CheckIcon,
   CloseIcon,
-  ShieldIcon,
   TruckIcon,
 } from "@/app/components/icons";
 import {
@@ -19,7 +18,7 @@ import {
   clearBuyNowSnapshot,
   getShippingTierLabel,
   readBuyNowSnapshot,
-  STORE_WHATSAPP_NUMBER,
+  STORE_WHATSAPP_DIGITS,
 } from "@/app/lib/checkoutUtils";
 import { MAX_CART_ITEM_QTY, sanitizeProductId } from "@/app/types/cart";
 import {
@@ -204,13 +203,23 @@ export default function CheckoutPageClient() {
 
   // Single-product Buy Now state
   const [buyNowProduct, setBuyNowProduct] = useState<ShopProduct | null>(null);
-  const [buyNowQty, setBuyNowQty] = useState<number>(buyNowInitialQty);
-  const [buyNowSize, setBuyNowSize] = useState<string>(buyNowInitialSize);
-  const [buyNowLoading, setBuyNowLoading] = useState<boolean>(isBuyNowMode);
+  const [buyNowQtyOverride, setBuyNowQtyOverride] = useState<{
+    key: string;
+    qty: number;
+  } | null>(null);
+  const [buyNowResolvedSize, setBuyNowResolvedSize] = useState<string>("");
+  const [buyNowLoading, setBuyNowLoading] = useState<boolean>(false);
   const [buyNowError, setBuyNowError] = useState<string | null>(null);
 
+  const buyNowParamKey = `${buyNowProductId ?? ""}:${buyNowInitialQty}:${buyNowInitialSize}`;
+  const buyNowQty =
+    buyNowQtyOverride && buyNowQtyOverride.key === buyNowParamKey
+      ? buyNowQtyOverride.qty
+      : buyNowInitialQty;
+  const buyNowSize = buyNowInitialSize || buyNowResolvedSize;
+
   // Form state (Country defaults to India)
-  const [form, setForm] = useState<CheckoutFormState>({
+  const [rawForm, setRawForm] = useState<CheckoutFormState>({
     name: "",
     address: "",
     pincode: "",
@@ -221,6 +230,26 @@ export default function CheckoutPageClient() {
     whatsapp: "",
     phone: "",
   });
+  const [touchedPrefill, setTouchedPrefill] = useState<{
+    name?: boolean;
+    phone?: boolean;
+  }>({});
+
+  const form: CheckoutFormState = useMemo(
+    () => ({
+      ...rawForm,
+      name:
+        !touchedPrefill.name && rawForm.name === "" && user?.displayName
+          ? user.displayName
+          : rawForm.name,
+      phone:
+        !touchedPrefill.phone && rawForm.phone === "" && user?.phoneNumber
+          ? user.phoneNumber
+          : rawForm.phone,
+    }),
+    [rawForm, touchedPrefill, user]
+  );
+
   const [errors, setErrors] = useState<FormErrors>({});
   const [lastWhatsappUrl, setLastWhatsappUrl] = useState<string | null>(null);
   const [paymentPhase, setPaymentPhase] = useState<PaymentPhase>("idle");
@@ -239,34 +268,6 @@ export default function CheckoutPageClient() {
     };
   } | null>(null);
 
-  // Keep buyNowQty synced if URL params change
-  useEffect(() => {
-    setBuyNowQty(buyNowInitialQty);
-  }, [buyNowInitialQty]);
-
-  useEffect(() => {
-    if (buyNowInitialSize) {
-      setBuyNowSize(buyNowInitialSize);
-    }
-  }, [buyNowInitialSize]);
-
-  // Pre-fill customer name and phone from signed-in Firebase account when available
-  useEffect(() => {
-    if (user?.displayName || user?.phoneNumber) {
-      setForm((prev) => ({
-        ...prev,
-        name:
-          prev.name.trim() === "" && user.displayName
-            ? user.displayName
-            : prev.name,
-        phone:
-          prev.phone.trim() === "" && user.phoneNumber
-            ? user.phoneNumber
-            : prev.phone,
-      }));
-    }
-  }, [user]);
-
   // Load products for cart mode
   useEffect(() => {
     if (isBuyNowMode || isCartLoading) return;
@@ -277,31 +278,23 @@ export default function CheckoutPageClient() {
 
   // Resolve single product for Buy Now mode
   useEffect(() => {
-    if (!isBuyNowMode) {
-      setBuyNowLoading(false);
-      setBuyNowError(null);
-      return;
-    }
-
-    if (!buyNowProductId) {
-      setBuyNowProduct(null);
-      setBuyNowLoading(false);
-      setBuyNowError("No product selected for Buy It Now.");
+    if (!isBuyNowMode || !buyNowProductId) {
       return;
     }
 
     let cancelled = false;
+    const targetId = buyNowProductId;
 
-    async function resolveBuyNowProduct(targetId: string) {
-      setBuyNowError(null);
-
+    async function resolveBuyNowProduct() {
       // 1. Fast snapshot from sessionStorage (set on ProductDetailClient)
       const snapshot = readBuyNowSnapshot();
       if (snapshot && snapshot.product.id === targetId) {
+        await Promise.resolve();
         if (!cancelled) {
           setBuyNowProduct(snapshot.product);
+          setBuyNowError(null);
           if (!buyNowInitialSize && snapshot.size) {
-            setBuyNowSize(snapshot.size);
+            setBuyNowResolvedSize(snapshot.size);
           }
           setBuyNowLoading(false);
         }
@@ -311,16 +304,22 @@ export default function CheckoutPageClient() {
       // 2. Client cache from CartProvider if available
       const cached = productsById[targetId];
       if (cached) {
+        await Promise.resolve();
         if (!cancelled) {
           setBuyNowProduct(cached);
+          setBuyNowError(null);
           setBuyNowLoading(false);
         }
         return;
       }
 
       // 3. Fetch via existing read-only public product endpoint
-      setBuyNowLoading(true);
       try {
+        await Promise.resolve();
+        if (!cancelled) {
+          setBuyNowError(null);
+          setBuyNowLoading(true);
+        }
         const res = await fetch(`/api/products/${encodeURIComponent(targetId)}`, {
           method: "GET",
           headers: { Accept: "application/json" },
@@ -354,20 +353,28 @@ export default function CheckoutPageClient() {
       }
     }
 
-    void resolveBuyNowProduct(buyNowProductId);
+    void resolveBuyNowProduct();
 
     return () => {
       cancelled = true;
     };
   }, [isBuyNowMode, buyNowProductId, buyNowInitialSize, productsById]);
 
+  const effectiveBuyNowProduct =
+    isBuyNowMode && buyNowProduct?.id === buyNowProductId ? buyNowProduct : null;
+  const effectiveBuyNowError = isBuyNowMode
+    ? !buyNowProductId
+      ? "No product selected for Buy It Now."
+      : buyNowError
+    : null;
+
   // Build checkout line items depending on mode (Buy Now = single product, Cart = all cart products)
   const checkoutItems: CheckoutLineItem[] = useMemo(() => {
     if (isBuyNowMode) {
-      if (!buyNowProduct) return [];
+      if (!effectiveBuyNowProduct) return [];
       return [
         {
-          product: buyNowProduct,
+          product: effectiveBuyNowProduct,
           quantity: buyNowQty,
           size: buyNowSize || undefined,
         },
@@ -381,10 +388,20 @@ export default function CheckoutPageClient() {
         return { product, quantity };
       })
       .filter((entry): entry is CheckoutLineItem => entry !== null);
-  }, [isBuyNowMode, buyNowProduct, buyNowQty, buyNowSize, cartItems, productsById]);
+  }, [
+    isBuyNowMode,
+    effectiveBuyNowProduct,
+    buyNowQty,
+    buyNowSize,
+    cartItems,
+    productsById,
+  ]);
 
   const isLoadingItems = isBuyNowMode
-    ? buyNowLoading
+    ? Boolean(buyNowProductId) &&
+      !effectiveBuyNowProduct &&
+      !effectiveBuyNowError &&
+      (buyNowLoading || true)
     : isCartLoading ||
       (uniqueCount > 0 && isLoadingProducts && checkoutItems.length === 0);
 
@@ -420,7 +437,10 @@ export default function CheckoutPageClient() {
 
   const updateField = useCallback(
     <K extends keyof CheckoutFormState>(key: K, value: CheckoutFormState[K]) => {
-      setForm((prev) => ({ ...prev, [key]: value }));
+      setRawForm((prev) => ({ ...prev, [key]: value }));
+      if (key === "name" || key === "phone") {
+        setTouchedPrefill((prev) => ({ ...prev, [key]: true }));
+      }
       setErrors((prev) => {
         if (!prev[key]) return prev;
         const next = { ...prev };
@@ -591,7 +611,7 @@ export default function CheckoutPageClient() {
             mode: "buy-now" as const,
             customer: deliverySnapshot,
             buyNow: {
-              productId: buyNowProduct?.id,
+              productId: effectiveBuyNowProduct?.id,
               quantity: buyNowQty,
               size: buyNowSize || undefined,
             },
@@ -743,7 +763,7 @@ export default function CheckoutPageClient() {
   const handleInternationalDmClick = () => {
     if (!validateForm()) return;
     const message = buildWhatsappMessage("international");
-    const url = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    const url = `https://wa.me/${STORE_WHATSAPP_DIGITS}?text=${encodeURIComponent(
       message
     )}`;
     setLastWhatsappUrl(url);
@@ -763,6 +783,7 @@ export default function CheckoutPageClient() {
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-[11px] font-mono uppercase tracking-widest text-black">
                 <span className="w-2 h-2 rounded-full bg-black" />
+                <span>Street 11 // Secure Checkout</span>
               </div>
 
               <h1 className="font-bebas text-5xl sm:text-6xl lg:text-7xl uppercase tracking-wide text-black leading-[0.95]">
@@ -774,8 +795,8 @@ export default function CheckoutPageClient() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href={
-                  isBuyNowMode && buyNowProduct
-                    ? `/shop/${encodeURIComponent(buyNowProduct.id)}`
+                  isBuyNowMode && effectiveBuyNowProduct
+                    ? `/shop/${encodeURIComponent(effectiveBuyNowProduct.id)}`
                     : "/cart"
                 }
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border-2 border-black/20 hover:border-black text-black font-bebas text-xl uppercase tracking-wider transition-all"
@@ -959,7 +980,7 @@ export default function CheckoutPageClient() {
                 {isBuyNowMode ? "Product Unavailable" : "0 Items to Checkout"}
               </span>
               <h2 className="font-bebas text-4xl sm:text-5xl uppercase tracking-wide text-black leading-none">
-                {buyNowError || "Nothing In Checkout Yet"}
+                {effectiveBuyNowError || "Nothing In Checkout Yet"}
               </h2>
               <p className="text-sm sm:text-base text-black/75 max-w-md mx-auto">
                 {isBuyNowMode
@@ -1351,7 +1372,10 @@ export default function CheckoutPageClient() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setBuyNowQty((q) => Math.max(1, q - 1))
+                                    setBuyNowQtyOverride({
+                                      key: buyNowParamKey,
+                                      qty: Math.max(1, buyNowQty - 1),
+                                    })
                                   }
                                   disabled={buyNowQty <= 1}
                                   aria-label="Decrease quantity"
@@ -1365,9 +1389,13 @@ export default function CheckoutPageClient() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    setBuyNowQty((q) =>
-                                      Math.min(MAX_CART_ITEM_QTY, q + 1)
-                                    )
+                                    setBuyNowQtyOverride({
+                                      key: buyNowParamKey,
+                                      qty: Math.min(
+                                        MAX_CART_ITEM_QTY,
+                                        buyNowQty + 1
+                                      ),
+                                    })
                                   }
                                   disabled={buyNowQty >= MAX_CART_ITEM_QTY}
                                   aria-label="Increase quantity"
@@ -1464,6 +1492,34 @@ export default function CheckoutPageClient() {
                     </button>
                     <p className="text-[11px] font-mono text-center text-black/60">
                       Secured by Razorpay • UPI, Cards, NetBanking &amp; Wallets
+                    </p>
+                    <p className="text-[11px] font-sans text-center text-black/65 leading-relaxed">
+                      By completing this order, you agree to our{" "}
+                      <Link href="/terms" className="underline hover:text-black">
+                        Terms
+                      </Link>
+                      ,{" "}
+                      <Link
+                        href="/privacy-policy"
+                        className="underline hover:text-black"
+                      >
+                        Privacy Policy
+                      </Link>
+                      ,{" "}
+                      <Link
+                        href="/tracking"
+                        className="underline hover:text-black"
+                      >
+                        Shipping Policy
+                      </Link>
+                      , and{" "}
+                      <Link
+                        href="/returns"
+                        className="underline hover:text-black"
+                      >
+                        Refund &amp; Return Policy
+                      </Link>
+                      .
                     </p>
                   </div>
                 ) : (

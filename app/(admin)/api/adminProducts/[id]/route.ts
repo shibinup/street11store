@@ -131,11 +131,15 @@ async function verifyAdmin(request: NextRequest) {
 /**
  * Convert Firestore Timestamp to ISO string.
  */
-function formatTimestamp(value: any): string | null {
+function formatTimestamp(value: unknown): string | null {
   if (!value) return null;
 
-  if (typeof value.toDate === "function") {
-    return value.toDate().toISOString();
+  if (
+    typeof value === "object" &&
+    "toDate" in value &&
+    typeof (value as { toDate?: unknown }).toDate === "function"
+  ) {
+    return (value as { toDate: () => Date }).toDate().toISOString();
   }
 
   if (value instanceof Date) {
@@ -148,7 +152,7 @@ function formatTimestamp(value: any): string | null {
 /**
  * Format product data for API response.
  */
-function formatProduct(id: string, data: any) {
+function formatProduct(id: string, data: FirebaseFirestore.DocumentData) {
   const images = Array.isArray(data.images)
     ? data.images
     : data.imageUrl

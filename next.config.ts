@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/admin/products",
-        destination: "/products",
+        destination: "/adminProducts",
       },
     ];
   },

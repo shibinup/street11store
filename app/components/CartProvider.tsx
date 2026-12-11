@@ -68,7 +68,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const productsByIdRef = useRef(productsById);
-  productsByIdRef.current = productsById;
+  useEffect(() => {
+    productsByIdRef.current = productsById;
+  }, [productsById]);
 
   const inflightProductFetchRef = useRef<Set<string>>(new Set());
   const qtyDebounceRef = useRef<
@@ -102,19 +104,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authLoading) return;
 
-    if (!user) {
-      if (prevUidRef.current) {
-        queryClient.removeQueries({
-          queryKey: ["user-cart", prevUidRef.current],
-        });
-        prevUidRef.current = null;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (!user) {
+        if (prevUidRef.current) {
+          queryClient.removeQueries({
+            queryKey: ["user-cart", prevUidRef.current],
+          });
+          prevUidRef.current = null;
+        }
+        setGuestItems(readGuestCart());
+        setGuestHydrated(true);
+      } else {
+        prevUidRef.current = user.uid;
+        setGuestHydrated(true);
       }
-      setGuestItems(readGuestCart());
-      setGuestHydrated(true);
-    } else {
-      prevUidRef.current = user.uid;
-      setGuestHydrated(true);
-    }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [authLoading, user, queryClient]);
 
   // Cross-tab guest cart synchronization via localStorage events (0 Firebase reads)
