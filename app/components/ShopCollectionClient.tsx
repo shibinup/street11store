@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState ,useEffect} from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { ArrowIcon, SearchIcon } from "@/app/components/icons";
+import { usePathname, useSearchParams } from "next/navigation";
+import { ArrowIcon, CloseIcon, SearchIcon } from "@/app/components/icons";
 import {
+  areFiltersEqual,
   buildShopSearchParams,
   handleFiltering,
   useCollectionProducts,
@@ -14,6 +15,8 @@ import {
   DEFAULT_SHOP_FILTERS,
   formatCustomizationMethod,
   formatProductSection,
+  isDefaultShopFilters,
+  normalizeShopFilters,
   type CustomizationFilter,
   type SectionFilter,
   type ShopFilterState,
@@ -121,36 +124,72 @@ export default function ShopCollectionClient({
   initialFilters,
   initialData,
 }: ShopCollectionClientProps) {
-  const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  // Committed query state (drives TanStack Query cache & API requests)
-  const [committedFilters, setCommittedFilters] =
-    useState<ShopFilterState>(initialFilters);
+  // Derive committed filters directly from live URL query params so any URL change
+  // (from Home links, Navbar, Back/Forward, or Apply/Search) immediately syncs.
+  const committedFilters = useMemo<ShopFilterState>(
+    () =>
+      normalizeShopFilters({
+        section: searchParams.get("section"),
+        method: searchParams.get("method"),
+        minPrice: searchParams.get("minPrice"),
+        maxPrice: searchParams.get("maxPrice"),
+        search: searchParams.get("search"),
+        sleeve: searchParams.get("sleeve"),
+      }),
+    [searchParams]
+  );
+
+  // Track whether the user changed filters client-side since the last server initialData
+  const [ssrDataRef, setSsrDataRef] = useState(initialData);
+  const [hasClientNavigated, setHasClientNavigated] = useState(false);
+
+  if (initialData !== ssrDataRef) {
+    setSsrDataRef(initialData);
+    setHasClientNavigated(false);
+  }
 
   // Staged filter inputs (only applied when clicking Apply button)
   const [draftFilters, setDraftFilters] = useState<DraftFilterValues>(() =>
-    toDraftValues(initialFilters)
+    toDraftValues(committedFilters)
   );
 
   // Staged search input (only applied when clicking Search button / submitting form)
-  const [searchInput, setSearchInput] = useState<string>(initialFilters.search);
-  // Sync React states whenever URL-derived filters change
-useEffect(() => {
-  setCommittedFilters(initialFilters);
-  setDraftFilters(toDraftValues(initialFilters));
-  setSearchInput(initialFilters.search);
-}, [
-  initialFilters.section,
-  initialFilters.method,
-  initialFilters.minPrice,
-  initialFilters.maxPrice,
-  initialFilters.search,
-  initialFilters.sleeve,
-]);
+  const [searchInput, setSearchInput] = useState<string>(
+    committedFilters.search
+  );
+
+  // Sync draft controls & search input whenever URL-derived committedFilters change
+  useEffect(() => {
+    setDraftFilters(toDraftValues(committedFilters));
+    setSearchInput(committedFilters.search);
+  }, [
+    committedFilters.section,
+    committedFilters.method,
+    committedFilters.minPrice,
+    committedFilters.maxPrice,
+    committedFilters.search,
+    committedFilters.sleeve,
+  ]);
 
   // Mobile filter drawer toggle
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileFiltersOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileFiltersOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileFiltersOpen]);
+
+  const allowInitialServerData =
+    isDefaultShopFilters(committedFilters) || !hasClientNavigated;
 
   const {
     products,
@@ -163,13 +202,23 @@ useEffect(() => {
     loadMore,
     refetch,
     totalLoaded,
-  } = useCollectionProducts(committedFilters, initialData);
+  } = useCollectionProducts(committedFilters, initialData, {
+    allowInitialServerData,
+  });
 
-  // Sync URL query params cleanly without full page reload
+  // Shallow-update URL query params so useSearchParams updates immediately
+  // without triggering a redundant server RSC fetch alongside TanStack Query.
   const syncUrl = (nextFilters: ShopFilterState) => {
     const params = buildShopSearchParams(nextFilters);
     const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    const nextUrl = qs ? `${pathname}?${qs}` : pathname;
+    const currentUrl = window.location.search
+      ? `${window.location.pathname}${window.location.search}`
+      : window.location.pathname;
+
+    if (nextUrl === currentUrl) return;
+    setHasClientNavigated(true);
+    window.history.pushState(null, "", nextUrl);
   };
 
   // Detect whether draft filter controls differ from committed filters
@@ -198,18 +247,19 @@ useEffect(() => {
     if (e) e.preventDefault();
     const nextFilters = handleFiltering(draftFilters, committedFilters.search);
     setDraftFilters(toDraftValues(nextFilters));
-    setCommittedFilters(nextFilters);
-    syncUrl(nextFilters);
     setMobileFiltersOpen(false);
+    if (!areFiltersEqual(nextFilters, committedFilters)) {
+      syncUrl(nextFilters);
+    }
   };
 
-  // Search button click / submit handler
+  // Search button click / submit handler (only queries on explicit submit)
   const onSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedSearch = searchInput.trim();
 
     if (trimmedSearch === committedFilters.search) {
-      if (trimmedSearch !== "") {
+      if (isError) {
         void refetch();
       }
       return;
@@ -219,7 +269,6 @@ useEffect(() => {
       ...committedFilters,
       search: trimmedSearch,
     };
-    setCommittedFilters(nextFilters);
     syncUrl(nextFilters);
   };
 
@@ -231,7 +280,6 @@ useEffect(() => {
         ...committedFilters,
         search: "",
       };
-      setCommittedFilters(nextFilters);
       syncUrl(nextFilters);
     }
   };
@@ -240,9 +288,10 @@ useEffect(() => {
   const onResetAll = () => {
     setSearchInput("");
     setDraftFilters(toDraftValues(DEFAULT_SHOP_FILTERS));
-    setCommittedFilters(DEFAULT_SHOP_FILTERS);
-    syncUrl(DEFAULT_SHOP_FILTERS);
     setMobileFiltersOpen(false);
+    if (!areFiltersEqual(committedFilters, DEFAULT_SHOP_FILTERS)) {
+      syncUrl(DEFAULT_SHOP_FILTERS);
+    }
   };
 
   const hasActiveFiltersOrSearch =
@@ -320,14 +369,14 @@ useEffect(() => {
           MAIN SHOP WORKSPACE (FILTERS + GRID)
       ========================================================= */}
       <section className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10">
-        {/* TOP UTILITY BAR (Mobile Filter Toggle + Count + Active Chips) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 sm:pb-6 mb-5 sm:mb-8 border-b border-black/15">
+        {/* TOP UTILITY BAR (Sticky on mobile so Filter Kits stays visible while scrolling) */}
+        <div className="sticky top-16 sm:top-20 z-30 lg:static bg-[#F7F5F0]/95 backdrop-blur-md lg:bg-transparent lg:backdrop-blur-none -mx-3 px-3 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 py-3 sm:py-3.5 lg:py-0 lg:pb-6 mb-5 sm:mb-8 border-b border-black/15 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 flex-wrap">
             <button
               type="button"
               onClick={() => setMobileFiltersOpen((prev) => !prev)}
               aria-expanded={mobileFiltersOpen}
-              className="lg:hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border-2 border-black text-black font-bebas text-lg uppercase tracking-wider cursor-pointer hover:bg-black hover:text-[#FAF9F6] transition-colors"
+              className="lg:hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border-2 border-black text-black font-bebas text-lg uppercase tracking-wider cursor-pointer hover:bg-black hover:text-[#FAF9F6] transition-colors shadow-xs"
             >
               <svg
                 className="w-4 h-4"
@@ -405,28 +454,49 @@ useEffect(() => {
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+          {/* MOBILE FILTER BACKDROP */}
+          {mobileFiltersOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] lg:hidden"
+              onClick={() => setMobileFiltersOpen(false)}
+              aria-hidden="true"
+            />
+          )}
+
           {/* =========================================================
-              FILTER SIDEBAR (Drafts only commit on Apply click)
+              FILTER SIDEBAR (Sticky on desktop, slide-over drawer on mobile)
           ========================================================= */}
           <aside
-            className={`w-full lg:w-68 shrink-0 ${
-              mobileFiltersOpen ? "block" : "hidden lg:block"
-            }`}
+            className={
+              mobileFiltersOpen
+                ? "fixed inset-y-0 left-0 z-50 w-[min(90vw,360px)] overflow-y-auto bg-[#F7F5F0] p-4 shadow-2xl lg:static lg:inset-auto lg:z-auto lg:w-68 lg:shrink-0 lg:bg-transparent lg:p-0 lg:shadow-none lg:sticky lg:top-24 lg:self-start lg:overflow-visible"
+                : "hidden lg:block lg:w-68 lg:shrink-0 lg:sticky lg:top-24 lg:self-start"
+            }
           >
             <form
               onSubmit={onApplyFilters}
-              className="lg:sticky lg:top-28 rounded-2xl bg-white border-2 border-black/15 p-5 sm:p-6 space-y-6 shadow-sm"
+              className="rounded-2xl bg-white border-2 border-black/15 p-5 sm:p-6 space-y-6 shadow-sm lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-black/10">
+              <div className="flex items-center justify-between pb-3 border-b border-black/10 gap-2">
                 <h2 className="font-bebas text-2xl uppercase tracking-wide text-black">
                   Filter Options
                 </h2>
-                {hasUnappliedFilterChanges && (
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#EFECE4] border border-black/20 text-black font-bold">
-                    Pending
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {hasUnappliedFilterChanges && (
+                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#EFECE4] border border-black/20 text-black font-bold">
+                      Pending
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    aria-label="Close filters"
+                    className="lg:hidden w-8 h-8 rounded-lg border border-black/15 flex items-center justify-center text-black hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
+                  >
+                    <CloseIcon className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {/* PRODUCT SECTION FILTER */}

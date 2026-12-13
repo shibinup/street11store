@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getInitial, getMore } from "@/app/lib/shopProductsServer";
-import { DEFAULT_SHOP_FILTERS } from "@/app/types/shop";
+import {
+  DEFAULT_SHOP_FILTERS,
+  isDefaultShopFilters,
+  normalizeShopFilters,
+} from "@/app/types/shop";
+
+const EIGHT_HOURS_SECONDS = 8 * 60 * 60;
 
 export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
@@ -14,20 +20,21 @@ export async function GET(req: NextRequest) {
     sleeve: searchParams.get("sleeve"),
   };
 
+  const normalizedFilters = normalizeShopFilters(rawFilters);
   const cursor = searchParams.get("cursor")?.trim() || "";
-  const hasSearch = Boolean(rawFilters.search?.trim());
+  const isDefaultLatest = !cursor && isDefaultShopFilters(normalizedFilters);
 
   try {
     const data = cursor
-      ? await getMore(rawFilters, cursor)
-      : await getInitial(rawFilters);
+      ? await getMore(normalizedFilters, cursor)
+      : await getInitial(normalizedFilters);
 
     return NextResponse.json(data, {
       status: 200,
       headers: {
-        "Cache-Control": hasSearch
-          ? "no-store, no-cache, must-revalidate, max-age=0"
-          : "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": isDefaultLatest
+          ? `public, s-maxage=${EIGHT_HOURS_SECONDS}, stale-while-revalidate=600`
+          : "no-store, no-cache, must-revalidate, max-age=0",
       },
     });
   } catch (error) {

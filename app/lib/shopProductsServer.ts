@@ -1,18 +1,22 @@
 import "server-only";
+import { connection } from "next/server";
 
-import { unstable_cache } from "next/cache";
-import type {
-  DocumentData,
-  DocumentSnapshot,
-  Query,
-  QueryDocumentSnapshot,
+import { cacheLife, cacheTag, unstable_cache } from "next/cache";
+import {
+  Timestamp,
+  type DocumentData,
+  type DocumentSnapshot,
+  type Query,
+  type QueryDocumentSnapshot,
 } from "firebase-admin/firestore";
 import { adminDb } from "@/app/lib/firebaseAdmin";
 import {
+  DEFAULT_SHOP_FILTERS,
   INITIAL_PAGE_SIZE,
   MORE_PAGE_SIZE,
   formatCustomizationMethod,
   formatProductSection,
+  isDefaultShopFilters,
   normalizeProductSection,
   normalizeShopFilters,
   type ShopFilterState,
@@ -21,8 +25,20 @@ import {
 } from "@/app/types/shop";
 
 const PRODUCTS_COLLECTION = "products";
-const SEARCH_SCAN_BATCH_SIZE = 50;
 const MAX_SCAN_BATCHES = 20;
+const EIGHT_HOURS_SECONDS = 8 * 60 * 60;
+const TWENTY_FOUR_HOURS_SECONDS = 24 * 60 * 60;
+
+interface ParsedCursor {
+  id: string;
+  createdAtMs?: number;
+  price?: number;
+}
+
+interface ResolvedCursor {
+  snap: QueryDocumentSnapshot<DocumentData> | null;
+  token: ParsedCursor;
+}
 
 function normalizeDate(val: unknown): string {
   if (!val) return new Date(0).toISOString();
@@ -157,14 +173,98 @@ function isMissingIndexError(error: unknown): boolean {
   );
 }
 
+function extractCreatedAtMs(val: unknown): number | undefined {
+  if (!val) return undefined;
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  if (typeof val === "string") {
+    const ms = Date.parse(val);
+    return Number.isFinite(ms) ? ms : undefined;
+  }
+  if (typeof val === "object" && val !== null) {
+    const obj = val as {
+      toMillis?: () => number;
+      toDate?: () => Date;
+      _seconds?: number;
+      seconds?: number;
+    };
+    if (typeof obj.toMillis === "function") {
+      try {
+        return obj.toMillis();
+      } catch {
+        return undefined;
+      }
+    }
+    if (typeof obj.toDate === "function") {
+      try {
+        return obj.toDate().getTime();
+      } catch {
+        return undefined;
+      }
+    }
+    const secs = obj._seconds ?? obj.seconds;
+    if (typeof secs === "number") {
+      return secs * 1000;
+    }
+  }
+  return undefined;
+}
+
+function encodeCursorFromDoc(
+  doc: QueryDocumentSnapshot<DocumentData>
+): string {
+  const data = doc.data();
+  const payload: ParsedCursor = { id: doc.id };
+  const createdAtMs = extractCreatedAtMs(data.createdAt ?? data.timestamp);
+  if (createdAtMs !== undefined) {
+    payload.createdAtMs = createdAtMs;
+  }
+  const price =
+    typeof data.price === "number"
+      ? data.price
+      : Number.parseFloat(String(data.price ?? ""));
+  if (Number.isFinite(price)) {
+    payload.price = price;
+  }
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+}
+
+function decodeCursor(rawCursor: string): ParsedCursor | null {
+  const trimmed = rawCursor.trim();
+  if (!trimmed) return null;
+
+  try {
+    const decoded = Buffer.from(trimmed, "base64url").toString("utf8");
+    const parsed = JSON.parse(decoded) as Partial<ParsedCursor>;
+    if (parsed && typeof parsed.id === "string" && parsed.id.trim()) {
+      return {
+        id: parsed.id.trim(),
+        createdAtMs:
+          typeof parsed.createdAtMs === "number" &&
+          Number.isFinite(parsed.createdAtMs)
+            ? parsed.createdAtMs
+            : undefined,
+        price:
+          typeof parsed.price === "number" && Number.isFinite(parsed.price)
+            ? parsed.price
+            : undefined,
+      };
+    }
+  } catch {
+    // Fallback for plain Firestore document ID cursors
+  }
+
+  if (trimmed.includes("/")) return null;
+  return { id: trimmed };
+}
+
 /**
  * Server-side Firestore query builder for the shop collection.
- * Applies customization method, sleeve variant, price range, and sort order.
+ * Applies section, customization method, sleeve variant, price range, and sort order.
  */
-export function buildQuery(
+function buildQueryWithMeta(
   filters: ShopFilterState,
   options?: { includePriceFilters?: boolean }
-): Query<DocumentData> {
+): { query: Query<DocumentData>; orderedByPrice: boolean } {
   const includePriceFilters = options?.includePriceFilters ?? true;
   let firestoreQuery: Query<DocumentData> = adminDb.collection(PRODUCTS_COLLECTION);
 
@@ -199,46 +299,98 @@ export function buildQuery(
     firestoreQuery = firestoreQuery
       .orderBy("price", "asc")
       .orderBy("createdAt", "desc");
-  } else {
-    firestoreQuery = firestoreQuery.orderBy("createdAt", "desc");
+    return { query: firestoreQuery, orderedByPrice: true };
   }
 
-  return firestoreQuery;
+  firestoreQuery = firestoreQuery.orderBy("createdAt", "desc");
+  return { query: firestoreQuery, orderedByPrice: false };
 }
 
-async function resolveCursorSnapshot(
+export function buildQuery(
+  filters: ShopFilterState,
+  options?: { includePriceFilters?: boolean }
+): Query<DocumentData> {
+  return buildQueryWithMeta(filters, options).query;
+}
+
+async function resolveCursor(
   cursor: string | null | undefined
-): Promise<QueryDocumentSnapshot<DocumentData> | null> {
+): Promise<ResolvedCursor | null> {
   if (!cursor || !cursor.trim()) return null;
+  const token = decodeCursor(cursor);
+  if (!token) return null;
+
   const snap = await adminDb
     .collection(PRODUCTS_COLLECTION)
-    .doc(cursor.trim())
+    .doc(token.id)
     .get();
-  return snap.exists ? (snap as QueryDocumentSnapshot<DocumentData>) : null;
+
+  return {
+    snap: snap.exists ? (snap as QueryDocumentSnapshot<DocumentData>) : null,
+    token,
+  };
+}
+
+function applyCursorStartAfter(
+  q: Query<DocumentData>,
+  cursor: ResolvedCursor | null,
+  orderedByPrice: boolean
+): Query<DocumentData> | null {
+  if (!cursor) return q;
+  if (cursor.snap) {
+    return q.startAfter(cursor.snap);
+  }
+  if (
+    orderedByPrice &&
+    cursor.token.price !== undefined &&
+    cursor.token.createdAtMs !== undefined
+  ) {
+    return q.startAfter(
+      cursor.token.price,
+      Timestamp.fromMillis(cursor.token.createdAtMs)
+    );
+  }
+  if (!orderedByPrice && cursor.token.createdAtMs !== undefined) {
+    return q.startAfter(Timestamp.fromMillis(cursor.token.createdAtMs));
+  }
+  return null;
 }
 
 /**
- * Cursor-paginated scan used when text search is active or when a composite
- * index for combined filters is not yet provisioned in Firestore.
+ * Cursor-paginated scan used when text search is active, when section is "normal",
+ * or when a composite index for combined filters is not yet provisioned in Firestore.
  */
 async function scanWithCursorPagination(
   filters: ShopFilterState,
   pageSize: number,
-  cursorSnap: QueryDocumentSnapshot<DocumentData> | null,
-  baseQuery: Query<DocumentData>
+  initialCursor: ResolvedCursor | null,
+  baseQuery: Query<DocumentData>,
+  orderedByPrice: boolean
 ): Promise<{
   products: ShopProduct[];
   nextCursor: string | null;
   hasMore: boolean;
 }> {
   const matched: ShopProduct[] = [];
-  let scanCursor = cursorSnap;
+  const matchedDocs: QueryDocumentSnapshot<DocumentData>[] = [];
+  const batchSize = Math.max(30, Math.min(60, (pageSize + 1) * 3));
+
+  let scanCursorSnap: QueryDocumentSnapshot<DocumentData> | null =
+    initialCursor?.snap ?? null;
+  let useInitialTokenFallback = Boolean(initialCursor && !initialCursor.snap);
   let reachedEnd = false;
 
   for (let batch = 0; batch < MAX_SCAN_BATCHES; batch++) {
-    let q = baseQuery.limit(SEARCH_SCAN_BATCH_SIZE);
-    if (scanCursor) {
-      q = q.startAfter(scanCursor);
+    let q: Query<DocumentData> | null = baseQuery.limit(batchSize);
+
+    if (scanCursorSnap) {
+      q = q.startAfter(scanCursorSnap);
+    } else if (useInitialTokenFallback) {
+      q = applyCursorStartAfter(q, initialCursor, orderedByPrice);
+      useInitialTokenFallback = false;
+      if (!q) {
+        return { products: [], nextCursor: null, hasMore: false };
+      }
     }
 
     const snapshot = await q.get();
@@ -251,30 +403,35 @@ async function scanWithCursorPagination(
       const product = mapDocToShopProduct(doc);
       if (matchesProductFilters(product, filters)) {
         matched.push(product);
+        matchedDocs.push(doc);
         if (matched.length > pageSize) {
           const pageItems = matched.slice(0, pageSize);
+          const lastMatchedDoc = matchedDocs[pageSize - 1];
           return {
             products: pageItems,
-            nextCursor: pageItems[pageItems.length - 1]?.id ?? null,
+            nextCursor: lastMatchedDoc
+              ? encodeCursorFromDoc(lastMatchedDoc)
+              : null,
             hasMore: true,
           };
         }
       }
     }
 
-    scanCursor = snapshot.docs[snapshot.docs.length - 1];
-    if (snapshot.docs.length < SEARCH_SCAN_BATCH_SIZE) {
+    scanCursorSnap = snapshot.docs[snapshot.docs.length - 1];
+    if (snapshot.docs.length < batchSize) {
       reachedEnd = true;
       break;
     }
   }
 
   const pageItems = matched.slice(0, pageSize);
-  const hasMore = !reachedEnd && pageItems.length > 0 && Boolean(scanCursor);
+  const hasMore = !reachedEnd && pageItems.length > 0 && Boolean(scanCursorSnap);
 
   return {
     products: pageItems,
-    nextCursor: hasMore ? (scanCursor?.id ?? null) : null,
+    nextCursor:
+      hasMore && scanCursorSnap ? encodeCursorFromDoc(scanCursorSnap) : null,
     hasMore,
   };
 }
@@ -285,9 +442,9 @@ async function fetchShopPage(
   cursor: string | null
 ): Promise<ShopPageResponse> {
   const cleanCursor = cursor?.trim() || "";
-  const cursorSnap = await resolveCursorSnapshot(cleanCursor);
+  const resolvedCursor = await resolveCursor(cleanCursor);
 
-  if (cleanCursor && !cursorSnap) {
+  if (cleanCursor && !resolvedCursor) {
     return {
       success: true,
       products: [],
@@ -308,12 +465,15 @@ async function fetchShopPage(
   // batch scanning on top of the indexed base query so Show More (8+8+) works identically.
   if (requiresScan) {
     try {
-      const baseQuery = buildQuery(filters, { includePriceFilters: !hasSearch });
+      const { query: baseQuery, orderedByPrice } = buildQueryWithMeta(filters, {
+        includePriceFilters: !hasSearch,
+      });
       const result = await scanWithCursorPagination(
         filters,
         pageSize,
-        cursorSnap,
-        baseQuery
+        resolvedCursor,
+        baseQuery,
+        orderedByPrice
       );
 
       return {
@@ -335,8 +495,9 @@ async function fetchShopPage(
       const result = await scanWithCursorPagination(
         filters,
         pageSize,
-        cursorSnap,
-        fallbackBase
+        resolvedCursor,
+        fallbackBase,
+        false
       );
 
       return {
@@ -355,16 +516,34 @@ async function fetchShopPage(
 
   // Direct indexed cursor query for initial and filter queries
   try {
-    let q = buildQuery(filters).limit(pageSize + 1);
-    if (cursorSnap) {
-      q = q.startAfter(cursorSnap);
+    const { query: builtQuery, orderedByPrice } = buildQueryWithMeta(filters);
+    const limitedQuery = builtQuery.limit(pageSize + 1);
+    const q = applyCursorStartAfter(
+      limitedQuery,
+      resolvedCursor,
+      orderedByPrice
+    );
+
+    if (!q) {
+      return {
+        success: true,
+        products: [],
+        nextCursor: null,
+        hasMore: false,
+        count: 0,
+        pageSize,
+        fetchedAt: Date.now(),
+        appliedFilters: filters,
+        source: "database",
+      };
     }
 
     const snapshot = await q.get();
     const hasMore = snapshot.docs.length > pageSize;
     const docs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
     const products = docs.map(mapDocToShopProduct);
-    const nextCursor = hasMore ? products[products.length - 1]?.id ?? null : null;
+    const lastDoc = docs[docs.length - 1];
+    const nextCursor = hasMore && lastDoc ? encodeCursorFromDoc(lastDoc) : null;
 
     return {
       success: true,
@@ -378,7 +557,7 @@ async function fetchShopPage(
       source: "database",
     };
   } catch (error) {
-    // Graceful fallback if composite index (e.g. customizationMethod + price) is not yet built
+    // Graceful fallback if composite index (e.g. section + createdAt or method + price) is not yet built
     if (!isMissingIndexError(error)) {
       throw error;
     }
@@ -389,8 +568,9 @@ async function fetchShopPage(
     const result = await scanWithCursorPagination(
       filters,
       pageSize,
-      cursorSnap,
-      fallbackBase
+      resolvedCursor,
+      fallbackBase,
+      false
     );
 
     return {
@@ -408,9 +588,25 @@ async function fetchShopPage(
 }
 
 /**
+ * Cached server fetch for ONLY the 15 latest added products (default unfiltered shop view).
+ * Revalidates after 8 hours.
+ */
+async function getCachedLatestShopProducts(): Promise<ShopPageResponse> {
+  "use cache";
+  cacheLife({
+    stale: 300,
+    revalidate: EIGHT_HOURS_SECONDS,
+    expire: TWENTY_FOUR_HOURS_SECONDS,
+  });
+  cacheTag("shop-products");
+
+  return fetchShopPage(DEFAULT_SHOP_FILTERS, INITIAL_PAGE_SIZE, null);
+}
+
+/**
  * Server-side initial page fetch (15 products).
- * Caches shop product and filter queries by normalized filter arguments,
- * while search queries bypass cache and read directly from Firestore.
+ * Only the default unfiltered/unsearched latest 15 products are cached (8-hour revalidation).
+ * All filter and search queries bypass server cache and read directly from Firestore.
  */
 export async function getInitial(
   rawFilters?: Partial<{
@@ -424,32 +620,16 @@ export async function getInitial(
 ): Promise<ShopPageResponse> {
   const filters = normalizeShopFilters(rawFilters);
 
-  if (filters.search.length > 0) {
-    return fetchShopPage(filters, INITIAL_PAGE_SIZE, null);
+  if (isDefaultShopFilters(filters)) {
+    return getCachedLatestShopProducts();
   }
-
-  const cached = unstable_cache(
-    async () => fetchShopPage(filters, INITIAL_PAGE_SIZE, null),
-    ["shop-initial", JSON.stringify(filters)],
-    {
-      revalidate: 8 * 60 * 60,   //revalidate after 8 hours
-      tags: [
-        "shop-products",
-        `shop:section:${filters.section}`,
-        `shop:method:${filters.method}`,
-        `shop:sleeve:${filters.sleeve}`,
-        `shop:price:${filters.minPrice ?? "0"}-${filters.maxPrice ?? "max"}`,
-      ],
-    }
-  );
-
-  return cached();
+   await connection();
+  return fetchShopPage(filters, INITIAL_PAGE_SIZE, null);
 }
 
 /**
  * Server-side cursor pagination fetch (8 products per page).
- * Works identically for initial, filtered, and searched product streams,
- * bypassing server cache when a search query is active.
+ * Never cached on the server so Show More always reads fresh cursor pages from Firestore.
  */
 export async function getMore(
   rawFilters: Partial<{
@@ -465,26 +645,7 @@ export async function getMore(
   const filters = normalizeShopFilters(rawFilters);
   const cleanCursor = cursor.trim();
 
-  if (filters.search.length > 0) {
-    return fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor);
-  }
-
-  const cached = unstable_cache(
-    async () => fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor),
-    ["shop-more", JSON.stringify(filters), cleanCursor],
-    {
-      revalidate: 8 * 60 * 60,   //revalidate after 8 hours,
-      tags: [
-        "shop-products",
-        `shop:section:${filters.section}`,
-        `shop:method:${filters.method}`,
-        `shop:sleeve:${filters.sleeve}`,
-        `shop:cursor:${cleanCursor}`,
-      ],
-    }
-  );
-
-  return cached();
+  return fetchShopPage(filters, MORE_PAGE_SIZE, cleanCursor);
 }
 
 /**

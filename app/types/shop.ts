@@ -94,6 +94,17 @@ export const DEFAULT_SHOP_FILTERS: ShopFilterState = {
   sleeve: "all",
 };
 
+export function isDefaultShopFilters(filters: ShopFilterState): boolean {
+  return (
+    filters.section === "all" &&
+    filters.method === "all" &&
+    filters.minPrice === null &&
+    filters.maxPrice === null &&
+    filters.search === "" &&
+    filters.sleeve === "all"
+  );
+}
+
 export function normalizeProductSection(value?: unknown): ProductSection {
   const normalized =
     typeof value === "string"

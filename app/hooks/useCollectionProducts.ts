@@ -6,6 +6,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import {
+  isDefaultShopFilters,
   normalizeShopFilters,
   type CustomizationFilter,
   type SectionFilter,
@@ -108,14 +109,14 @@ async function fetchCollectionPage(
   const params = buildShopSearchParams(filters, cursor);
   const queryString = params.toString();
   const url = queryString ? `/api/shop?${queryString}` : "/api/shop";
-  const isSearchQuery = filters.search.length > 0;
+  const isDefaultLatest = !cursor && isDefaultShopFilters(filters);
 
   const response = await fetch(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
     },
-    ...(isSearchQuery ? { cache: "no-store" as const } : {}),
+    ...(isDefaultLatest ? {} : { cache: "no-store" as const }),
   });
 
   if (!response.ok) {
@@ -134,17 +135,20 @@ async function fetchCollectionPage(
  * TanStack Query hook for the shop/collection page.
  * - Initial load fetches 15 products
  * - Each Show More click loads +8 products via Firestore cursor pagination
- * - Caches shop products & non-search filter queries in TanStack Query
- * - Never caches search bar queries (staleTime: 0, gcTime: 0, cache: "no-store")
+ * - Only the default 15 latest products are cached; filters, pagination, and search
+ *   bypass cache and always fetch fresh results without redundant mount refetches.
  */
 export function useCollectionProducts(
   filters: ShopFilterState,
-  initialServerData?: ShopPageResponse
+  initialServerData?: ShopPageResponse,
+  options?: { allowInitialServerData?: boolean }
 ) {
-  const isSearchQuery = filters.search.length > 0;
+  const isDefaultLatest = isDefaultShopFilters(filters);
+  const allowInitial = options?.allowInitialServerData ?? true;
 
   const matchesInitial = Boolean(
-    initialServerData &&
+    allowInitial &&
+      initialServerData &&
       initialServerData.success &&
       areFiltersEqual(filters, initialServerData.appliedFilters)
   );
@@ -171,9 +175,11 @@ export function useCollectionProducts(
     getNextPageParam: (lastPage) =>
       lastPage.hasMore && lastPage.nextCursor ? lastPage.nextCursor : undefined,
     initialData: initialInfiniteData,
-    initialDataUpdatedAt: matchesInitial ? initialServerData?.fetchedAt : undefined,
-    staleTime: isSearchQuery ? 0 : 5 * 60 * 1000,
-    gcTime: isSearchQuery ? 0 : 30 * 60 * 1000,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: isDefaultLatest ? 5 * 60 * 1000 : 0,
+    gcTime: isDefaultLatest ? 30 * 60 * 1000 : 0,
   });
 
   const products = useMemo<ShopProduct[]>(() => {

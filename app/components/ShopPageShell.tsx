@@ -6,7 +6,7 @@ import {
   normalizeShopFilters,
   type ShopPageResponse,
 } from "@/app/types/shop";
-
+import { unstable_rethrow } from "next/navigation";
 export type ShopSearchParams = Promise<{
   section?: string | string[];
   method?: string | string[];
@@ -75,6 +75,7 @@ async function ShopDataLoader({
   try {
     initialData = await getInitial(initialFilters);
   } catch (error) {
+    unstable_rethrow(error); // NEW
     console.error("SHOP_SSR_INITIAL_ERROR:", error);
     initialData = {
       success: false,
@@ -96,7 +97,6 @@ async function ShopDataLoader({
     />
   );
 }
-
 export default function ShopPageShell({
   searchParams,
 }: {
