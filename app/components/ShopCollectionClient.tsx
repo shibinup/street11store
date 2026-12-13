@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState ,useEffect} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowIcon, SearchIcon } from "@/app/components/icons";
@@ -135,6 +135,19 @@ export default function ShopCollectionClient({
 
   // Staged search input (only applied when clicking Search button / submitting form)
   const [searchInput, setSearchInput] = useState<string>(initialFilters.search);
+  // Sync React states whenever URL-derived filters change
+useEffect(() => {
+  setCommittedFilters(initialFilters);
+  setDraftFilters(toDraftValues(initialFilters));
+  setSearchInput(initialFilters.search);
+}, [
+  initialFilters.section,
+  initialFilters.method,
+  initialFilters.minPrice,
+  initialFilters.maxPrice,
+  initialFilters.search,
+  initialFilters.sleeve,
+]);
 
   // Mobile filter drawer toggle
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
