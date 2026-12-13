@@ -17,7 +17,10 @@ import {
   sanitizeProductId,
   type CartItemsMap,
 } from "@/app/types/cart";
-import { sanitizeOrderSize } from "@/app/types/order";
+import {
+  isValidSizeForSection,
+  sanitizeOrderSize,
+} from "@/app/types/order";
 
 function privateJson(data: unknown, status = 200) {
   return NextResponse.json(data, {
@@ -156,6 +159,16 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      if (!isValidSizeForSection(size, product.section)) {
+        return privateJson(
+          {
+            success: false,
+            error: "Selected size is not valid for this product.",
+          },
+          400
+        );
+      }
+
       const itemKey = makeCartItemKey(productId, size);
       itemsToAdd = { [itemKey]: { productId, size, quantity } };
     }
@@ -239,6 +252,20 @@ export async function PATCH(req: NextRequest) {
       if (!oldItemKey || !newSize || quantity <= 0) {
         return privateJson(
           { success: false, error: "Valid itemKey, size, and quantity are required." },
+          400
+        );
+      }
+
+      const colonIdx = oldItemKey.indexOf(":");
+      const targetProductId =
+        colonIdx === -1 ? oldItemKey : oldItemKey.slice(0, colonIdx);
+      const product = await getProductById(targetProductId);
+      if (product && !isValidSizeForSection(newSize, product.section)) {
+        return privateJson(
+          {
+            success: false,
+            error: "Selected size is not valid for this product.",
+          },
           400
         );
       }

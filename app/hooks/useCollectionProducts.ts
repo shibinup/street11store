@@ -8,6 +8,7 @@ import {
 import {
   normalizeShopFilters,
   type CustomizationFilter,
+  type SectionFilter,
   type ShopFilterState,
   type ShopPageResponse,
   type ShopProduct,
@@ -15,6 +16,7 @@ import {
 } from "@/app/types/shop";
 
 export interface DraftFilterValues {
+  section: SectionFilter;
   method: CustomizationFilter;
   minPrice: string;
   maxPrice: string;
@@ -27,6 +29,9 @@ export function buildShopSearchParams(
 ): URLSearchParams {
   const params = new URLSearchParams();
 
+  if (filters.section && filters.section !== "all") {
+    params.set("section", filters.section);
+  }
   if (filters.method && filters.method !== "all") {
     params.set("method", filters.method);
   }
@@ -53,6 +58,7 @@ export function getCollectionQueryKey(filters: ShopFilterState) {
   return [
     "collection-products",
     {
+      section: filters.section,
       method: filters.method,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
@@ -67,6 +73,7 @@ export function areFiltersEqual(
   b: ShopFilterState
 ): boolean {
   return (
+    a.section === b.section &&
     a.method === b.method &&
     a.minPrice === b.minPrice &&
     a.maxPrice === b.maxPrice &&
@@ -77,7 +84,7 @@ export function areFiltersEqual(
 
 /**
  * Client-side filter handler function.
- * Normalizes staged filter values (customization method, price range, sleeve)
+ * Normalizes staged filter values (section, customization method, price range, sleeve)
  * and merges them with the active search term only when Apply is clicked.
  */
 export function handleFiltering(
@@ -85,6 +92,7 @@ export function handleFiltering(
   committedSearch: string
 ): ShopFilterState {
   return normalizeShopFilters({
+    section: draftFilters.section,
     method: draftFilters.method,
     minPrice: draftFilters.minPrice,
     maxPrice: draftFilters.maxPrice,

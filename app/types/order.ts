@@ -12,7 +12,14 @@ export type OrderFulfillmentStatus =
   | "cancelled";
 
 export const VALID_PRODUCT_SIZES = ["S", "M", "L", "XL", "2XL"] as const;
-export type ProductSize = (typeof VALID_PRODUCT_SIZES)[number];
+export const KIDS_PRODUCT_SIZES = ["0-6 years", "7-14 years"] as const;
+export const ALL_PRODUCT_SIZES = [
+  ...VALID_PRODUCT_SIZES,
+  ...KIDS_PRODUCT_SIZES,
+] as const;
+export type AdultProductSize = (typeof VALID_PRODUCT_SIZES)[number];
+export type KidsProductSize = (typeof KIDS_PRODUCT_SIZES)[number];
+export type ProductSize = (typeof ALL_PRODUCT_SIZES)[number];
 
 export interface OrderCustomerDetails {
   name: string;
@@ -35,6 +42,7 @@ export interface OrderLineItem {
   quantity: number;
   lineTotal: number;
   size?: string | null;
+  section?: string | null;
   customizationMethod: string;
   sleeveVariant?: string | null;
   imageUrl?: string | null;
@@ -164,11 +172,38 @@ export interface VerifyRazorpayPaymentResponse {
 
 export function sanitizeOrderSize(raw: unknown): ProductSize | undefined {
   if (typeof raw !== "string") return undefined;
-  const normalized = raw.trim().toUpperCase();
-  if ((VALID_PRODUCT_SIZES as readonly string[]).includes(normalized)) {
-    return normalized as ProductSize;
+  const trimmed = raw.trim();
+  const upper = trimmed.toUpperCase();
+  if ((VALID_PRODUCT_SIZES as readonly string[]).includes(upper)) {
+    return upper as AdultProductSize;
+  }
+  const kidsNormalized = trimmed.toLowerCase().replace(/\s+/g, " ");
+  if ((KIDS_PRODUCT_SIZES as readonly string[]).includes(kidsNormalized)) {
+    return kidsNormalized as KidsProductSize;
   }
   return undefined;
+}
+
+export function getSizesForSection(
+  section?: unknown
+): readonly ProductSize[] {
+  const normalized =
+    typeof section === "string"
+      ? section.toLowerCase().trim().replace(/\s+/g, "-")
+      : "";
+  if (normalized === "kids" || normalized === "kids-section") {
+    return KIDS_PRODUCT_SIZES;
+  }
+  return VALID_PRODUCT_SIZES;
+}
+
+export function isValidSizeForSection(
+  rawSize: unknown,
+  section?: unknown
+): rawSize is ProductSize {
+  const size = sanitizeOrderSize(rawSize);
+  if (!size) return false;
+  return (getSizesForSection(section) as readonly string[]).includes(size);
 }
 
 /**

@@ -3,6 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 
 import { FieldValue } from "firebase-admin/firestore";
+import {
+  isValidCustomizationForSection,
+  normalizeCustomizationFilter,
+  type ProductSection,
+} from "@/app/types/shop";
 
 const MAX_IMAGES = 3;
 
@@ -24,25 +29,13 @@ const ALLOWED_TYPES = [
 
 ];
 
-const ALLOWED_CUSTOMIZATION_METHODS = [
-
-  "normal",
-
-  "embroidery",
-
-  "sublimation",
-
-] as const;
+const ALLOWED_SECTIONS = ["normal", "kids", "imported"] as const;
 
 const ALLOWED_SLEEVE_VARIANTS = [
   "full-sleeve",
   "half-sleeve",
   "five-sleeve",
 ] as const;
-
-type CustomizationMethod =
-
-  (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];
 
 type SleeveVariant =
   (typeof ALLOWED_SLEEVE_VARIANTS)[number];
@@ -321,6 +314,8 @@ export async function POST(request: NextRequest) {
 
     const description = formData.get("description");
 
+    const rawSection = formData.get("section");
+
     const customizationMethod = formData.get(
 
       "customizationMethod"
@@ -421,41 +416,55 @@ export async function POST(request: NextRequest) {
 
     // ----------------------------------
 
-    // 5. Validate customization method
+    // 5. Validate section & customization method
 
     // ----------------------------------
 
-    if (
+    const sectionInput =
+      rawSection === null
+        ? "normal"
+        : typeof rawSection === "string"
+          ? rawSection.trim().toLowerCase()
+          : "";
 
-      typeof customizationMethod !== "string" ||
-
-      !ALLOWED_CUSTOMIZATION_METHODS.includes(
-
-        customizationMethod as CustomizationMethod
-
-      )
-
-    ) {
-
+    if (!ALLOWED_SECTIONS.includes(sectionInput as ProductSection)) {
       return NextResponse.json(
-
         {
-
           success: false,
-
-          message: "Please select a valid customization method.",
-
+          message: "Please select a valid product section.",
         },
-
         { status: 400 }
-
       );
-
     }
 
-    const validatedCustomizationMethod =
+    const validatedSection = sectionInput as ProductSection;
 
-      customizationMethod as CustomizationMethod;
+    if (
+      typeof customizationMethod !== "string" ||
+      !isValidCustomizationForSection(customizationMethod, validatedSection)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please select a valid customization method.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const validatedCustomizationMethod = normalizeCustomizationFilter(
+      customizationMethod
+    );
+
+    if (validatedCustomizationMethod === "all") {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Please select a valid customization method.",
+        },
+        { status: 400 }
+      );
+    }
 
     // ----------------------------------
     // Validate sleeve variant
@@ -668,6 +677,8 @@ export async function POST(request: NextRequest) {
 
       description: trimmedDescription,
 
+      section: validatedSection,
+
       customizationMethod: validatedCustomizationMethod,
 
       sleeveVariant: validatedSleeveVariant,
@@ -715,6 +726,8 @@ export async function POST(request: NextRequest) {
           currency: "INR",
 
           description: trimmedDescription,
+
+          section: validatedSection,
 
           customizationMethod: validatedCustomizationMethod,
           sleeveVariant: validatedSleeveVariant,

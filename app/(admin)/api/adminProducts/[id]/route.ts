@@ -5,6 +5,12 @@ import {
 } from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { FieldValue } from "firebase-admin/firestore";
+import {
+  isValidCustomizationForSection,
+  normalizeCustomizationFilter,
+  normalizeProductSection,
+  type ProductSection,
+} from "@/app/types/shop";
 
 
 
@@ -19,18 +25,18 @@ const ALLOWED_TYPES = [
   "image/webp",
 ];
 
-const ALLOWED_CUSTOMIZATION_METHODS = [
-  "normal",
-  "embroidery",
-  "sublimation",
+const ALLOWED_SECTIONS = ["normal", "kids", "imported"] as const;
+const ALLOWED_SLEEVE_VARIANTS = [
+  "full-sleeve",
+  "half-sleeve",
+  "five-sleeve",
 ] as const;
+
+type SleeveVariant = (typeof ALLOWED_SLEEVE_VARIANTS)[number];
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 const HOME_PRODUCT_CACHE="homeproducts"
-
-type CustomizationMethod =
-  (typeof ALLOWED_CUSTOMIZATION_METHODS)[number];
 
 interface UploadedImage {
   url: string;
@@ -165,8 +171,10 @@ function formatProduct(id: string, data: FirebaseFirestore.DocumentData) {
     price: data.price || 0,
     currency: data.currency || "INR",
     description: data.description || "",
+    section: normalizeProductSection(data.section),
     customizationMethod:
       data.customizationMethod || "normal",
+    sleeveVariant: data.sleeveVariant || "full-sleeve",
     images,
     imageUrl: data.imageUrl || images[0] || null,
     createdAt: formatTimestamp(data.createdAt),
@@ -526,10 +534,12 @@ export async function PATCH(
     const name = formData.get("name");
     const priceValue = formData.get("price");
     const description = formData.get("description");
+    const rawSection = formData.get("section");
 
     const customizationMethod = formData.get(
       "customizationMethod"
     );
+    const rawSleeveVariant = formData.get("sleeveVariant");
 
     const files = formData.getAll("images");
 
@@ -580,12 +590,27 @@ export async function PATCH(
       );
     }
 
-    // 6. Validate customization method.
-    if (
-      !ALLOWED_CUSTOMIZATION_METHODS.includes(
-        customizationMethod as CustomizationMethod
-      )
-    ) {
+    // 6. Validate section, customization method, and sleeve variant.
+    const sectionInput =
+      rawSection === null
+        ? normalizeProductSection(existingProduct.section)
+        : typeof rawSection === "string"
+          ? rawSection.trim().toLowerCase()
+          : "";
+
+    if (!ALLOWED_SECTIONS.includes(sectionInput as ProductSection)) {
+      return privateJson(
+        {
+          success: false,
+          message: "Invalid product section.",
+        },
+        400
+      );
+    }
+
+    const validatedSection = sectionInput as ProductSection;
+
+    if (!isValidCustomizationForSection(customizationMethod, validatedSection)) {
       return privateJson(
         {
           success: false,
@@ -596,7 +621,41 @@ export async function PATCH(
     }
 
     const validatedCustomizationMethod =
-      customizationMethod as CustomizationMethod;
+      normalizeCustomizationFilter(customizationMethod);
+
+    if (validatedCustomizationMethod === "all") {
+      return privateJson(
+        {
+          success: false,
+          message: "Invalid customization method.",
+        },
+        400
+      );
+    }
+
+    const sleeveInput =
+      rawSleeveVariant === null
+        ? typeof existingProduct.sleeveVariant === "string" &&
+          existingProduct.sleeveVariant
+          ? existingProduct.sleeveVariant.trim().toLowerCase()
+          : "full-sleeve"
+        : typeof rawSleeveVariant === "string"
+          ? rawSleeveVariant.trim().toLowerCase()
+          : "";
+
+    if (
+      !ALLOWED_SLEEVE_VARIANTS.includes(sleeveInput as SleeveVariant)
+    ) {
+      return privateJson(
+        {
+          success: false,
+          message: "Invalid sleeve variant.",
+        },
+        400
+      );
+    }
+
+    const validatedSleeveVariant = sleeveInput as SleeveVariant;
 
     // 7. Validate price.
     if (
@@ -685,7 +744,9 @@ export async function PATCH(
       price,
       currency: "INR",
       description: trimmedDescription,
+      section: validatedSection,
       customizationMethod: validatedCustomizationMethod,
+      sleeveVariant: validatedSleeveVariant,
       images: imageUrls,
       imageUrl: imageUrls[0],
       updatedAt: FieldValue.serverTimestamp(),

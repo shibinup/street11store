@@ -1,6 +1,50 @@
-export type CustomizationFilter = "all" | "embroidery" | "sublimation" | "normal";
+export type ProductSection = "normal" | "kids" | "imported";
+
+export type SectionFilter = "all" | ProductSection;
+
+export type CustomizationFilter =
+  | "all"
+  | "embroidery"
+  | "sublimation"
+  | "normal"
+  | "player-version"
+  | "master-edition"
+  | "fan-edition";
 
 export type SleeveFilter = "all" | "full-sleeve" | "half-sleeve" | "five-sleeve";
+
+export const PRODUCT_SECTION_OPTIONS: {
+  value: ProductSection;
+  label: string;
+}[] = [
+  { value: "normal", label: "Normal" },
+  { value: "kids", label: "Kids Section" },
+  { value: "imported", label: "Imported Kits" },
+];
+
+export const NORMAL_CUSTOMIZATION_METHODS = [
+  "normal",
+  "embroidery",
+  "sublimation",
+] as const;
+
+export const IMPORTED_CUSTOMIZATION_METHODS = [
+  "player-version",
+  "master-edition",
+  "fan-edition",
+] as const;
+
+export const ALL_CUSTOMIZATION_METHODS = [
+  ...NORMAL_CUSTOMIZATION_METHODS,
+  ...IMPORTED_CUSTOMIZATION_METHODS,
+] as const;
+
+export type NormalCustomizationMethod =
+  (typeof NORMAL_CUSTOMIZATION_METHODS)[number];
+export type ImportedCustomizationMethod =
+  (typeof IMPORTED_CUSTOMIZATION_METHODS)[number];
+export type ProductCustomizationMethod =
+  (typeof ALL_CUSTOMIZATION_METHODS)[number];
 
 export interface ShopProduct {
   id: string;
@@ -8,7 +52,8 @@ export interface ShopProduct {
   price: number;
   currency: string;
   category: string;
-  customizationMethod: "normal" | "embroidery" | "sublimation" | string;
+  section?: ProductSection | string;
+  customizationMethod: ProductCustomizationMethod | string;
   sleeveVariant?: "full-sleeve" | "half-sleeve" | "five-sleeve" | string;
   description: string;
   images: string[];
@@ -17,6 +62,7 @@ export interface ShopProduct {
 }
 
 export interface ShopFilterState {
+  section: SectionFilter;
   method: CustomizationFilter;
   minPrice: number | null;
   maxPrice: number | null;
@@ -40,6 +86,7 @@ export const INITIAL_PAGE_SIZE = 15;
 export const MORE_PAGE_SIZE = 8;
 
 export const DEFAULT_SHOP_FILTERS: ShopFilterState = {
+  section: "all",
   method: "all",
   minPrice: null,
   maxPrice: null,
@@ -47,14 +94,95 @@ export const DEFAULT_SHOP_FILTERS: ShopFilterState = {
   sleeve: "all",
 };
 
+export function normalizeProductSection(value?: unknown): ProductSection {
+  const normalized =
+    typeof value === "string"
+      ? value.toLowerCase().trim().replace(/\s+/g, "-")
+      : "";
+  if (normalized === "kids" || normalized === "kids-section") {
+    return "kids";
+  }
+  if (
+    normalized === "imported" ||
+    normalized === "imported-kits" ||
+    normalized === "imported-kids"
+  ) {
+    return "imported";
+  }
+  return "normal";
+}
+
+export function normalizeSectionFilter(value?: string | null): SectionFilter {
+  const normalized = (value || "").toLowerCase().trim().replace(/\s+/g, "-");
+  if (normalized === "normal") return "normal";
+  if (normalized === "kids" || normalized === "kids-section") return "kids";
+  if (normalized === "imported" || normalized === "imported-kits") {
+    return "imported";
+  }
+  return "all";
+}
+
+export function formatProductSection(value?: unknown): string {
+  const section = normalizeProductSection(value);
+  if (section === "kids") return "Kids Section";
+  if (section === "imported") return "Imported Kits";
+  return "Normal";
+}
+
+export function getCustomizationMethodsForSection(
+  section?: unknown
+): readonly ProductCustomizationMethod[] {
+  return normalizeProductSection(section) === "imported"
+    ? IMPORTED_CUSTOMIZATION_METHODS
+    : NORMAL_CUSTOMIZATION_METHODS;
+}
+
+export function isValidCustomizationForSection(
+  method: unknown,
+  section?: unknown
+): method is ProductCustomizationMethod {
+  if (typeof method !== "string") return false;
+  const normalized = normalizeCustomizationFilter(method);
+  if (normalized === "all") return false;
+  return (
+    getCustomizationMethodsForSection(section) as readonly string[]
+  ).includes(normalized);
+}
+
+export function formatCustomizationMethod(value?: string | null): string {
+  const normalized = (value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-");
+  switch (normalized) {
+    case "normal":
+      return "Normal";
+    case "embroidery":
+      return "Embroidery";
+    case "sublimation":
+      return "Sublimation";
+    case "player-version":
+      return "Player Version";
+    case "master-edition":
+      return "Master Edition";
+    case "fan-edition":
+      return "Fan Edition";
+    default:
+      return (value || "Normal").replace(/-/g, " ");
+  }
+}
+
 export function normalizeCustomizationFilter(
   value?: string | null
 ): CustomizationFilter {
-  const normalized = (value || "").toLowerCase().trim();
+  const normalized = (value || "").toLowerCase().trim().replace(/\s+/g, "-");
   if (
     normalized === "embroidery" ||
     normalized === "sublimation" ||
-    normalized === "normal"
+    normalized === "normal" ||
+    normalized === "player-version" ||
+    normalized === "master-edition" ||
+    normalized === "fan-edition"
   ) {
     return normalized;
   }
@@ -84,6 +212,7 @@ export function parsePriceParam(value?: string | number | null): number | null {
 
 export function normalizeShopFilters(
   raw?: Partial<{
+    section: string | null;
     method: string | null;
     minPrice: string | number | null;
     maxPrice: string | number | null;
@@ -99,6 +228,7 @@ export function normalizeShopFilters(
   }
 
   return {
+    section: normalizeSectionFilter(raw?.section),
     method: normalizeCustomizationFilter(raw?.method),
     minPrice,
     maxPrice,

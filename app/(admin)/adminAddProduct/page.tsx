@@ -5,13 +5,20 @@ import { useRouter } from "next/navigation";
 import { auth } from "@/app/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import Loading from "@/app/components/loading";
+import {
+  formatCustomizationMethod,
+  getCustomizationMethodsForSection,
+  isValidCustomizationForSection,
+  PRODUCT_SECTION_OPTIONS,
+  type ProductCustomizationMethod,
+  type ProductSection,
+} from "@/app/types/shop";
 
 interface ImagePreview {
   file: File;
   preview: string;
 }
 
-type CustomizationMethod = "normal" | "embroidery" | "sublimation";
 type SleeveVariant = "full-sleeve" | "half-sleeve" | "five-sleeve";
 
 export default function AddProductPage() {
@@ -21,9 +28,10 @@ export default function AddProductPage() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [section, setSection] = useState<ProductSection>("normal");
 
   const [customizationMethod, setCustomizationMethod] =
-    useState<CustomizationMethod>("normal");
+    useState<ProductCustomizationMethod>("normal");
 
   const [sleeveVariant, setSleeveVariant] =
     useState<SleeveVariant>("full-sleeve");
@@ -128,9 +136,7 @@ export default function AddProductPage() {
       return;
     }
 
-    if (
-      !["normal", "embroidery", "sublimation"].includes(customizationMethod)
-    ) {
+    if (!isValidCustomizationForSection(customizationMethod, section)) {
       setError("Please select a valid customization method.");
       return;
     }
@@ -164,6 +170,7 @@ export default function AddProductPage() {
       formData.append("name", name.trim());
       formData.append("price", String(numericPrice));
       formData.append("description", description.trim());
+      formData.append("section", section);
       formData.append("customizationMethod", customizationMethod);
       formData.append("sleeveVariant", sleeveVariant);
 
@@ -191,6 +198,7 @@ export default function AddProductPage() {
       setName("");
       setPrice("");
       setDescription("");
+      setSection("normal");
       setCustomizationMethod("normal");
       setSleeveVariant("full-sleeve");
       setImages([]);
@@ -302,6 +310,68 @@ export default function AddProductPage() {
               </div>
             </div>
 
+            {/* Product Section */}
+            <div className="w-full">
+              <label
+                htmlFor="product-section"
+                className="block text-xs sm:text-sm md:text-base font-semibold mb-1.5 sm:mb-2 text-black"
+              >
+                Product Section <span className="text-black">*</span>
+              </label>
+
+              <div className="relative">
+                <select
+                  id="product-section"
+                  value={section}
+                  onChange={(e) => {
+                    const nextSection = e.target.value as ProductSection;
+                    setSection(nextSection);
+                    const allowed =
+                      getCustomizationMethodsForSection(nextSection);
+                    if (!allowed.includes(customizationMethod)) {
+                      setCustomizationMethod(allowed[0]);
+                    }
+                  }}
+                  required
+                  className="w-full appearance-none bg-[#FAF9F6] text-black text-sm sm:text-base border border-black/20 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-black focus:ring-1 focus:ring-black transition duration-200 cursor-pointer"
+                >
+                  {PRODUCT_SECTION_OPTIONS.map((opt) => (
+                    <option
+                      key={opt.value}
+                      value={opt.value}
+                      className="bg-white text-black"
+                    >
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-black/60">
+                  <svg
+                    className="h-4 w-4 sm:h-5 sm:w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </div>
+              </div>
+
+              <p className="text-[11px] sm:text-xs text-black/60 mt-1.5 sm:mt-2 leading-relaxed">
+                {section === "kids"
+                  ? "Kids Section: customer size options will be 0-6 years and 7-14 years only."
+                  : section === "imported"
+                    ? "Imported Kits: customization methods change to Player Version, Master Edition, and Fan Edition."
+                    : "Normal products use standard sizes (S–2XL) and standard customization methods."}
+              </p>
+            </div>
+
             {/* Customization Method */}
             <div className="w-full">
               <label
@@ -317,21 +387,21 @@ export default function AddProductPage() {
                   value={customizationMethod}
                   onChange={(e) =>
                     setCustomizationMethod(
-                      e.target.value as CustomizationMethod
+                      e.target.value as ProductCustomizationMethod
                     )
                   }
                   required
                   className="w-full appearance-none bg-[#FAF9F6] text-black text-sm sm:text-base border border-black/20 rounded-lg sm:rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 pr-10 outline-none focus:border-black focus:ring-1 focus:ring-black transition duration-200 cursor-pointer"
                 >
-                  <option value="normal" className="bg-white text-black">
-                    Normal
-                  </option>
-                  <option value="embroidery" className="bg-white text-black">
-                    Embroidery
-                  </option>
-                  <option value="sublimation" className="bg-white text-black">
-                    Sublimation
-                  </option>
+                  {getCustomizationMethodsForSection(section).map((method) => (
+                    <option
+                      key={method}
+                      value={method}
+                      className="bg-white text-black"
+                    >
+                      {formatCustomizationMethod(method)}
+                    </option>
+                  ))}
                 </select>
 
                 <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 sm:px-4 text-black/60">

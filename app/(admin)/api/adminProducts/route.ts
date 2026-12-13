@@ -5,6 +5,7 @@ import {
 } from "next/cache";
 import { FieldPath } from "firebase-admin/firestore";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
+import { normalizeProductSection, type ProductSection } from "@/app/types/shop";
 
 
 export interface ProductData {
@@ -12,6 +13,9 @@ export interface ProductData {
   name: string;
   price: number;
   category?: string;
+  section?: ProductSection;
+  customizationMethod?: string;
+  sleeveVariant?: string;
   stock?: number;
   description?: string;
   imageUrl?: string;
@@ -129,6 +133,9 @@ function mapProduct(
     name: (data.name || data.title || "Untitled Product").toString(),
     price: normalizeNumber(data.price),
     category: (data.category || "General").toString(),
+    section: normalizeProductSection(data.section),
+    customizationMethod: (data.customizationMethod || "normal").toString(),
+    sleeveVariant: data.sleeveVariant ? String(data.sleeveVariant) : undefined,
     stock: normalizeStock(data.stock),
     description: (data.description || "").toString(),
     imageUrl: (data.imageUrl || data.image || "").toString(),

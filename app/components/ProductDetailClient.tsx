@@ -5,7 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/app/components/CartProvider";
 import { saveBuyNowSnapshot } from "@/app/lib/checkoutUtils";
-import type { ShopProduct } from "@/app/types/shop";
+import {
+  getSizesForSection,
+  type ProductSize,
+} from "@/app/types/order";
+import {
+  formatCustomizationMethod,
+  formatProductSection,
+  normalizeProductSection,
+  type ShopProduct,
+} from "@/app/types/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
@@ -13,14 +22,11 @@ const FALLBACK_IMG =
 // Put your size chart image in /public and update the file name here if needed.
 const SIZE_CHART_IMG = "/sizechart.jpg";
 
-const SIZES = [ "S", "M", "L", "XL", "2XL"] as const;
-type Size = (typeof SIZES)[number];
-const DEFAULT_SIZE: Size = "S";
 const MIN_QTY = 1;
 
 export interface PurchaseSelection {
   product: ShopProduct;
-  size: Size;
+  size: ProductSize;
   quantity: number;
 }
 
@@ -65,8 +71,20 @@ export default function ProductDetailClient({
   const router = useRouter();
   const { addToCart } = useCart();
 
+  const productSection = normalizeProductSection(product.section);
+  const availableSizes = useMemo(
+    () => getSizesForSection(productSection),
+    [productSection]
+  );
+  const isKidsSection = productSection === "kids";
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [selectedSize, setSelectedSize] = useState<Size>(DEFAULT_SIZE);
+  const [selectedSizeState, setSelectedSizeState] = useState<ProductSize>(
+    availableSizes[0]
+  );
+  const selectedSize = availableSizes.includes(selectedSizeState)
+    ? selectedSizeState
+    : availableSizes[0];
   const [quantity, setQuantity] = useState<number>(MIN_QTY);
   const [showSizeChart, setShowSizeChart] = useState(false);
   const [cartFeedback, setCartFeedback] = useState<"idle" | "adding" | "added" | "error">("idle");
@@ -193,8 +211,13 @@ export default function ProductDetailClient({
               {/* TOP TAGS */}
               <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-1.5 z-10">
                 <span className="px-2.5 py-1 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider">
-                  {product.customizationMethod}
+                  {formatCustomizationMethod(product.customizationMethod)}
                 </span>
+                {productSection !== "normal" && (
+                  <span className="px-2.5 py-1 rounded bg-black text-[#FAF9F6] border border-black font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider">
+                    {formatProductSection(productSection)}
+                  </span>
+                )}
                 {product.sleeveVariant && (
                   <span className="px-2.5 py-1 rounded bg-[#FAF9F6]/95 border border-black/25 text-black font-mono text-[10px] sm:text-xs uppercase tracking-wider">
                     {product.sleeveVariant.replace("-", " ")}
@@ -277,6 +300,15 @@ export default function ProductDetailClient({
               </h2>
 
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
+                  <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
+                    Section
+                  </dt>
+                  <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
+                    {formatProductSection(productSection)}
+                  </dd>
+                </div>
+
                 {product.category && (
                   <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
                     <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
@@ -293,7 +325,7 @@ export default function ProductDetailClient({
                     Customization Method
                   </dt>
                   <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                    {product.customizationMethod}
+                    {formatCustomizationMethod(product.customizationMethod)}
                   </dd>
                 </div>
 
@@ -331,9 +363,13 @@ export default function ProductDetailClient({
               <div
                 role="radiogroup"
                 aria-label="Select size"
-                className="grid grid-cols-4 sm:grid-cols-7 gap-2"
+                className={
+                  isKidsSection
+                    ? "grid grid-cols-2 gap-2.5"
+                    : "grid grid-cols-4 sm:grid-cols-7 gap-2"
+                }
               >
-                {SIZES.map((size) => {
+                {availableSizes.map((size) => {
                   const isSelected = selectedSize === size;
                   return (
                     <button
@@ -342,10 +378,10 @@ export default function ProductDetailClient({
                       role="radio"
                       aria-checked={isSelected}
                       onClick={() => {
-                        setSelectedSize(size);
+                        setSelectedSizeState(size);
                         setCartFeedback("idle");
                       }}
-                      className={`h-11 rounded-xl font-bebas text-xl tracking-wider uppercase border-2 transition-all cursor-pointer active:scale-[0.97] ${
+                      className={`h-11 px-3 rounded-xl font-bebas text-xl tracking-wider uppercase border-2 transition-all cursor-pointer active:scale-[0.97] ${
                         isSelected
                           ? "bg-black text-[#FAF9F6] border-black"
                           : "bg-white text-black border-black/20 hover:border-black"

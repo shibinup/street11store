@@ -30,7 +30,11 @@ import {
   type CartItemsMap,
   type CartProductsApiResponse,
 } from "@/app/types/cart";
-import { sanitizeOrderSize, type ProductSize } from "@/app/types/order";
+import {
+  isValidSizeForSection,
+  sanitizeOrderSize,
+  type ProductSize,
+} from "@/app/types/order";
 import type { ShopProduct } from "@/app/types/shop";
 
 interface CartContextValue {
@@ -315,7 +319,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const quantity = sanitizeCartQuantity(rawQuantity);
       const size = sanitizeOrderSize(rawSize);
 
-      if (!productId || quantity <= 0 || !size) {
+      if (
+        !productId ||
+        quantity <= 0 ||
+        !size ||
+        (productObj && !isValidSizeForSection(size, productObj.section))
+      ) {
         setError("Please select a valid product, size, and quantity.");
         return false;
       }

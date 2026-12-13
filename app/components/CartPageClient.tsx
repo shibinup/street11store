@@ -14,8 +14,15 @@ import {
   TruckIcon,
 } from "@/app/components/icons";
 import { MAX_CART_ITEM_QTY } from "@/app/types/cart";
-import { VALID_PRODUCT_SIZES, type ProductSize } from "@/app/types/order";
-import type { ShopProduct } from "@/app/types/shop";
+import {
+  getSizesForSection,
+  isValidSizeForSection,
+  type ProductSize,
+} from "@/app/types/order";
+import {
+  formatCustomizationMethod,
+  type ShopProduct,
+} from "@/app/types/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
@@ -91,7 +98,7 @@ export default function CartPageClient() {
         if (entry.product) {
           total += entry.product.price * entry.quantity;
           available += entry.quantity;
-          if (!entry.size) {
+          if (!isValidSizeForSection(entry.size, entry.product.section)) {
             missingSize += 1;
           }
         }
@@ -386,6 +393,11 @@ export default function CartPageClient() {
                   product.imageUrl || product.images[0] || FALLBACK_IMG;
                 const lineTotal = product.price * quantity;
                 const productHref = `/shop/${encodeURIComponent(product.id)}`;
+                const allowedSizes = getSizesForSection(product.section);
+                const hasValidSize = isValidSizeForSection(
+                  size,
+                  product.section
+                );
 
                 return (
                   <article
@@ -415,7 +427,7 @@ export default function CartPageClient() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {size ? (
+                                {hasValidSize ? (
                                   <span className="px-2 py-0.5 rounded bg-black border border-black font-mono text-[10px] font-bold uppercase tracking-wider text-[#FAF9F6]">
                                     Size: {size}
                                   </span>
@@ -425,7 +437,9 @@ export default function CartPageClient() {
                                   </span>
                                 )}
                                 <span className="px-2 py-0.5 rounded bg-[#EFECE4] border border-black/15 font-mono text-[10px] font-bold uppercase tracking-wider text-black">
-                                  {product.customizationMethod}
+                                  {formatCustomizationMethod(
+                                    product.customizationMethod
+                                  )}
                                 </span>
                                 {product.sleeveVariant && (
                                   <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-black/15 font-mono text-[10px] uppercase tracking-wider text-black">
@@ -513,7 +527,7 @@ export default function CartPageClient() {
                                 Size
                               </span>
                               <select
-                                value={size ?? ""}
+                                value={hasValidSize && size ? size : ""}
                                 onChange={(e) => {
                                   if (e.target.value) {
                                     void updateItemSize(itemKey, e.target.value);
@@ -522,12 +536,12 @@ export default function CartPageClient() {
                                 aria-label={`Size for ${product.name}`}
                                 className="bg-transparent font-bebas text-xl uppercase tracking-wider text-black focus:outline-none cursor-pointer"
                               >
-                                {!size && (
+                                {!hasValidSize && (
                                   <option value="" disabled>
                                     Pick
                                   </option>
                                 )}
-                                {VALID_PRODUCT_SIZES.map((s) => (
+                                {allowedSizes.map((s) => (
                                   <option key={s} value={s}>
                                     {s}
                                   </option>

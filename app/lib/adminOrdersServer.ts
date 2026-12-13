@@ -118,6 +118,8 @@ function normalizeItems(rawItems: unknown): OrderLineItem[] {
       quantity: Math.max(1, Math.floor(asNumber(item.quantity, 1))),
       lineTotal: asNumber(item.lineTotal, 0),
       size: typeof item.size === "string" && item.size ? item.size : null,
+      section:
+        typeof item.section === "string" && item.section ? item.section : null,
       customizationMethod: String(item.customizationMethod ?? "normal"),
       sleeveVariant:
         typeof item.sleeveVariant === "string" && item.sleeveVariant

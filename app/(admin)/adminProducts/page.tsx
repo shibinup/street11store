@@ -6,12 +6,20 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/app/lib/firebase";
 import Loading from "@/app/components/loading";
+import {
+  formatCustomizationMethod,
+  formatProductSection,
+  type ProductSection,
+} from "@/app/types/shop";
 
 export interface Product {
   id: string;
   name: string;
   price: number;
   category?: string;
+  section?: ProductSection;
+  customizationMethod?: string;
+  sleeveVariant?: string;
   stock?: number;
   description?: string;
   imageUrl?: string;
@@ -594,6 +602,19 @@ export default function AdminProductsPage() {
                             </div>
 
                             <div className="max-w-xs">
+                              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                <span className="rounded bg-[#EFECE4] border border-black/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-black">
+                                  {formatProductSection(product.section)}
+                                </span>
+                                {product.customizationMethod && (
+                                  <span className="rounded bg-white border border-black/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-black/75">
+                                    {formatCustomizationMethod(
+                                      product.customizationMethod
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+
                               <h4 className="font-semibold text-black transition group-hover:underline">
                                 {product.name}
                               </h4>
@@ -683,7 +704,17 @@ export default function AdminProductsPage() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded bg-[#EFECE4] border border-black/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-black">
+                            {formatProductSection(product.section)}
+                          </span>
+                          {product.customizationMethod && (
+                            <span className="rounded bg-white border border-black/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-black/75">
+                              {formatCustomizationMethod(
+                                product.customizationMethod
+                              )}
+                            </span>
+                          )}
                           <span className="text-[10px] text-black/55 font-mono">
                             {formatDate(product.createdAt)}
                           </span>

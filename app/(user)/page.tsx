@@ -6,6 +6,10 @@ import Image from "next/image";
 import { Bebas_Neue } from "next/font/google";
 import { db } from "@/app/lib/firebase";
 import { ArrowIcon } from "@/app/components/icons";
+import {
+  formatCustomizationMethod,
+  normalizeProductSection,
+} from "@/app/types/shop";
 
 
 import {
@@ -77,6 +81,21 @@ const SLEEVE_CATEGORIES: SleeveCategory[] = [
   },
 ];
 
+const COLLECTION_SECTIONS: SleeveCategory[] = [
+  {
+    id: "kids-section",
+    title: "Kids Section",
+    image: "/kidsection.JPG",
+    href: "/shop?section=kids",
+  },
+  {
+    id: "imported-kits",
+    title: "Imported Kits",
+    image: "/importedkits.JPG",
+    href: "/shop?section=imported",
+  },
+];
+
 /**
  * -------------------------------------------------------------------------
  * TYPES
@@ -89,7 +108,9 @@ export interface Product {
   price: number;
   currency?: string;
   category?: string;
-  customizationMethod?: "normal" | "embroidery" | "sublimation" | string;
+  section?: string;
+  customizationMethod?: string;
+  sleeveVariant?: string;
   description?: string;
   images?: string[];
   imageUrl?: string;
@@ -328,6 +349,14 @@ export default function UserHomePage() {
                 ? [data.imageUrl]
                 : [];
 
+            const section = normalizeProductSection(data.section);
+            const defaultCategory =
+              section === "kids"
+                ? "Kids Section"
+                : section === "imported"
+                  ? "Imported Kits"
+                  : "Football Kits";
+
             return {
               id: d.id,
               name: data.name || "Matchday Football Kit",
@@ -336,8 +365,12 @@ export default function UserHomePage() {
                   ? data.price
                   : parseFloat(data.price) || 999,
               currency: data.currency || "INR",
-              category: data.category || "Football Kits",
+              category: data.category || defaultCategory,
+              section,
               customizationMethod: data.customizationMethod || "normal",
+              sleeveVariant: data.sleeveVariant
+                ? String(data.sleeveVariant)
+                : undefined,
               description:
                 data.description ||
                 "High-performance matchday breathable football kit.",
@@ -590,7 +623,9 @@ export default function UserHomePage() {
 
                         {product.customizationMethod && (
                           <span className="px-2.5 py-0.5 rounded bg-white/95 border border-black text-black font-extrabold text-[10px] uppercase tracking-wider">
-                            {product.customizationMethod}
+                            {formatCustomizationMethod(
+                              product.customizationMethod
+                            )}
                           </span>
                         )}
                       </div>
@@ -685,6 +720,46 @@ export default function UserHomePage() {
                 fill
                 sizes="(min-width: 768px) 33vw, 100vw"
                 priority={i === 0}
+                className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+              />
+
+              {/* CENTRED WHITE BEBAS NEUE TITLE - no background box, no image overlay */}
+              <div className="absolute inset-0 flex items-center justify-center px-4 pointer-events-none">
+                <h2
+                  className={`${bebas.className} text-white uppercase text-center leading-none tracking-wider whitespace-nowrap text-[clamp(2.75rem,11vw,4.25rem)] sm:text-6xl md:text-5xl lg:text-6xl xl:text-7xl transition-transform duration-300 group-hover:scale-105`}
+                  style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
+                >
+                  {cat.title}
+                </h2>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* =========================================================
+          SHOP BY SECTION (KIDS SECTION & IMPORTED KITS)
+          Full-bleed image tiles matching sleeve section above.
+      ========================================================= */}
+
+      <section
+        id="shop-by-section"
+        aria-label="Shop by section"
+        className="w-full border-b border-black/15"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-black/15">
+          {COLLECTION_SECTIONS.map((cat) => (
+            <Link
+              key={cat.id}
+              href={cat.href}
+              aria-label={`Shop ${cat.title}`}
+              className="group relative block w-full aspect-[4/5] sm:aspect-[16/10] md:aspect-[3/4] lg:aspect-[4/5] overflow-hidden bg-[#EFECE4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+            >
+              <Image
+                src={cat.image}
+                alt={cat.title}
+                fill
+                sizes="(min-width: 768px) 50vw, 100vw"
                 className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
               />
 

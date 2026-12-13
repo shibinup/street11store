@@ -16,6 +16,10 @@ import {
 } from "@/app/lib/adminOrderUi";
 import { auth } from "@/app/lib/firebase";
 import type { AdminOrderRecord } from "@/app/types/order";
+import {
+  formatCustomizationMethod,
+  formatProductSection,
+} from "@/app/types/shop";
 
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
@@ -365,8 +369,13 @@ function AdminOrderDetailClient() {
                         >
                           Size: {item.size || "Not specified"}
                         </span>
+                        {item.section && item.section !== "normal" && (
+                          <span className="rounded border border-black/15 bg-[#EFECE4] px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-black">
+                            {formatProductSection(item.section)}
+                          </span>
+                        )}
                         <span className="rounded border border-black/10 bg-white px-2 py-0.5 font-mono text-[10px] uppercase text-black/75">
-                          {item.customizationMethod}
+                          {formatCustomizationMethod(item.customizationMethod)}
                         </span>
                         {item.sleeveVariant && (
                           <span className="rounded border border-black/10 bg-white px-2 py-0.5 font-mono text-[10px] uppercase text-black/75">

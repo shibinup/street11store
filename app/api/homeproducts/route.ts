@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { adminDb } from "@/app/lib/firebaseAdmin";
+import { normalizeProductSection } from "@/app/types/shop";
 
 export interface PublicProduct {
   id: string;
@@ -8,7 +9,9 @@ export interface PublicProduct {
   price: number;
   currency?: string;
   category?: string;
-  customizationMethod?: "normal" | "embroidery" | "sublimation" | string;
+  section?: string;
+  customizationMethod?: string;
+  sleeveVariant?: string;
   description?: string;
   images?: string[];
   imageUrl?: string;
@@ -59,13 +62,23 @@ const getCachedProducts = unstable_cache(
         ? [data.imageUrl]
         : [];
 
+      const section = normalizeProductSection(data.section);
+      const defaultCategory =
+        section === "kids"
+          ? "Kids Section"
+          : section === "imported"
+            ? "Imported Kits"
+            : "Football Kits";
+
       return {
         id: doc.id,
         name: data.name || "Matchday Jersey",
         price: typeof data.price === "number" ? data.price : parseFloat(data.price) || 999,
         currency: data.currency || "INR",
-        category: data.category || "Football Kits",
+        category: data.category || defaultCategory,
+        section,
         customizationMethod: data.customizationMethod || "normal",
+        sleeveVariant: data.sleeveVariant ? String(data.sleeveVariant) : undefined,
         description: data.description || "High-performance breathable matchday football kit.",
         images: images.length > 0 ? images : [data.imageUrl || "/hero.png"],
         imageUrl: data.imageUrl || images[0] || "/hero.png",

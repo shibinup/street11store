@@ -18,6 +18,8 @@ import {
   sanitizeProductId,
 } from "@/app/types/cart";
 import {
+  getSizesForSection,
+  isValidSizeForSection,
   parsePhoneNumber,
   sanitizeOrderSize,
   type CheckoutMode,
@@ -27,6 +29,7 @@ import {
   type OrderLineItem,
   type ProductSize,
 } from "@/app/types/order";
+import { normalizeProductSection } from "@/app/types/shop";
 
 const ORDERS_COLLECTION = "orders";
 const PRODUCTS_COLLECTION = "products";
@@ -210,7 +213,7 @@ async function resolveAuthoritativeOrderItems(params: {
       return {
         ok: false,
         status: 400,
-        error: "Please select a valid product size (S, M, L, XL, 2XL).",
+        error: "Please select a valid product size.",
       };
     }
 
@@ -334,6 +337,17 @@ async function resolveAuthoritativeOrderItems(params: {
     }
 
     const data = snap.data() ?? {};
+    const productSection = normalizeProductSection(data.section);
+
+    if (!isValidSizeForSection(item.size, productSection)) {
+      const allowed = getSizesForSection(productSection).join(", ");
+      return {
+        ok: false,
+        status: 400,
+        error: `Please select a valid size (${allowed}) for "${String(data.name || item.productId)}".`,
+      };
+    }
+
     const unitPrice =
       typeof data.price === "number"
         ? data.price
@@ -359,6 +373,7 @@ async function resolveAuthoritativeOrderItems(params: {
       quantity: item.quantity,
       lineTotal,
       size: item.size ?? null,
+      section: productSection,
       customizationMethod: String(data.customizationMethod || "normal").toLowerCase(),
       sleeveVariant: data.sleeveVariant ? String(data.sleeveVariant).toLowerCase() : null,
       imageUrl:

@@ -11,6 +11,9 @@ import { adminDb } from "@/app/lib/firebaseAdmin";
 import {
   INITIAL_PAGE_SIZE,
   MORE_PAGE_SIZE,
+  formatCustomizationMethod,
+  formatProductSection,
+  normalizeProductSection,
   normalizeShopFilters,
   type ShopFilterState,
   type ShopPageResponse,
@@ -59,12 +62,21 @@ function mapDocToShopProduct(doc: DocumentSnapshot<DocumentData>): ShopProduct {
       ? data.price
       : Number.parseFloat(String(data.price ?? 0)) || 0;
 
+  const section = normalizeProductSection(data.section);
+  const defaultCategory =
+    section === "kids"
+      ? "Kids Section"
+      : section === "imported"
+        ? "Imported Kits"
+        : "Football Kits";
+
   return {
     id: doc.id,
     name: String(data.name || "Matchday Jersey"),
     price,
     currency: String(data.currency || "INR"),
-    category: String(data.category || "Football Kits"),
+    category: String(data.category || defaultCategory),
+    section,
     customizationMethod: String(data.customizationMethod || "normal").toLowerCase(),
     sleeveVariant: data.sleeveVariant ? String(data.sleeveVariant).toLowerCase() : undefined,
     description: String(
@@ -80,6 +92,13 @@ function matchesProductFilters(
   product: ShopProduct,
   filters: ShopFilterState
 ): boolean {
+  if (
+    filters.section !== "all" &&
+    normalizeProductSection(product.section) !== filters.section
+  ) {
+    return false;
+  }
+
   if (
     filters.method !== "all" &&
     product.customizationMethod.toLowerCase() !== filters.method
@@ -109,7 +128,10 @@ function matchesProductFilters(
       product.name,
       product.description,
       product.category,
+      product.section || "normal",
+      formatProductSection(product.section),
       product.customizationMethod,
+      formatCustomizationMethod(product.customizationMethod),
       product.sleeveVariant || "",
     ]
       .join(" ")
@@ -145,6 +167,10 @@ export function buildQuery(
 ): Query<DocumentData> {
   const includePriceFilters = options?.includePriceFilters ?? true;
   let firestoreQuery: Query<DocumentData> = adminDb.collection(PRODUCTS_COLLECTION);
+
+  if (filters.section === "kids" || filters.section === "imported") {
+    firestoreQuery = firestoreQuery.where("section", "==", filters.section);
+  }
 
   if (filters.method !== "all") {
     firestoreQuery = firestoreQuery.where(
@@ -276,12 +302,13 @@ async function fetchShopPage(
   }
 
   const hasSearch = filters.search.length > 0;
+  const requiresScan = hasSearch || filters.section === "normal";
 
-  // Search queries use cursor-based batch scanning on top of the indexed base query
-  // so that Show More (8+8+) works identically across search, filter, and initial views.
-  if (hasSearch) {
+  // Search queries and legacy-compatible "normal" section queries use cursor-based
+  // batch scanning on top of the indexed base query so Show More (8+8+) works identically.
+  if (requiresScan) {
     try {
-      const baseQuery = buildQuery(filters, { includePriceFilters: false });
+      const baseQuery = buildQuery(filters, { includePriceFilters: !hasSearch });
       const result = await scanWithCursorPagination(
         filters,
         pageSize,
@@ -387,6 +414,7 @@ async function fetchShopPage(
  */
 export async function getInitial(
   rawFilters?: Partial<{
+    section: string | null;
     method: string | null;
     minPrice: string | number | null;
     maxPrice: string | number | null;
@@ -407,6 +435,7 @@ export async function getInitial(
       revalidate: 8 * 60 * 60,   //revalidate after 8 hours
       tags: [
         "shop-products",
+        `shop:section:${filters.section}`,
         `shop:method:${filters.method}`,
         `shop:sleeve:${filters.sleeve}`,
         `shop:price:${filters.minPrice ?? "0"}-${filters.maxPrice ?? "max"}`,
@@ -424,6 +453,7 @@ export async function getInitial(
  */
 export async function getMore(
   rawFilters: Partial<{
+    section: string | null;
     method: string | null;
     minPrice: string | number | null;
     maxPrice: string | number | null;
@@ -446,6 +476,7 @@ export async function getMore(
       revalidate: 8 * 60 * 60,   //revalidate after 8 hours,
       tags: [
         "shop-products",
+        `shop:section:${filters.section}`,
         `shop:method:${filters.method}`,
         `shop:sleeve:${filters.sleeve}`,
         `shop:cursor:${cleanCursor}`,

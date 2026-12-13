@@ -5,8 +5,18 @@ import { useParams, useRouter } from "next/navigation";
 import { auth } from "@/app/lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import Loading from "@/app/components/loading";
+import {
+  formatCustomizationMethod,
+  formatProductSection,
+  getCustomizationMethodsForSection,
+  isValidCustomizationForSection,
+  normalizeProductSection,
+  PRODUCT_SECTION_OPTIONS,
+  type ProductCustomizationMethod,
+  type ProductSection,
+} from "@/app/types/shop";
 
-type CustomizationMethod = "normal" | "embroidery" | "sublimation";
+type SleeveVariant = "full-sleeve" | "half-sleeve" | "five-sleeve";
 
 interface Product {
   id: string;
@@ -14,7 +24,9 @@ interface Product {
   price: number;
   currency: string;
   description: string;
-  customizationMethod: CustomizationMethod;
+  section?: ProductSection;
+  customizationMethod: ProductCustomizationMethod | string;
+  sleeveVariant?: SleeveVariant | string;
   images: string[];
   imageUrl?: string;
   createdAt: string | null;
@@ -47,8 +59,11 @@ function AdminProductDetailsClient() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [section, setSection] = useState<ProductSection>("normal");
   const [customizationMethod, setCustomizationMethod] =
-    useState<CustomizationMethod>("normal");
+    useState<ProductCustomizationMethod>("normal");
+  const [sleeveVariant, setSleeveVariant] =
+    useState<SleeveVariant>("full-sleeve");
 
   const [newImages, setNewImages] = useState<ImagePreview[]>([]);
 
@@ -98,12 +113,27 @@ function AdminProductDetailsClient() {
         }
 
         const fetchedProduct: Product = data.product;
+        const resolvedSection = normalizeProductSection(fetchedProduct.section);
+        const resolvedSleeve =
+          fetchedProduct.sleeveVariant === "half-sleeve" ||
+          fetchedProduct.sleeveVariant === "five-sleeve"
+            ? fetchedProduct.sleeveVariant
+            : "full-sleeve";
 
         setProduct(fetchedProduct);
         setName(fetchedProduct.name);
         setPrice(String(fetchedProduct.price));
         setDescription(fetchedProduct.description);
-        setCustomizationMethod(fetchedProduct.customizationMethod);
+        setSection(resolvedSection);
+        setCustomizationMethod(
+          isValidCustomizationForSection(
+            fetchedProduct.customizationMethod,
+            resolvedSection
+          )
+            ? fetchedProduct.customizationMethod
+            : getCustomizationMethodsForSection(resolvedSection)[0]
+        );
+        setSleeveVariant(resolvedSleeve);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Something went wrong.");
       } finally {
@@ -188,10 +218,26 @@ function AdminProductDetailsClient() {
       fileInputRef.current.value = "";
     }
 
+    const resolvedSection = normalizeProductSection(product.section);
+    const resolvedSleeve =
+      product.sleeveVariant === "half-sleeve" ||
+      product.sleeveVariant === "five-sleeve"
+        ? product.sleeveVariant
+        : "full-sleeve";
+
     setName(product.name);
     setPrice(String(product.price));
     setDescription(product.description);
-    setCustomizationMethod(product.customizationMethod);
+    setSection(resolvedSection);
+    setCustomizationMethod(
+      isValidCustomizationForSection(
+        product.customizationMethod,
+        resolvedSection
+      )
+        ? product.customizationMethod
+        : getCustomizationMethodsForSection(resolvedSection)[0]
+    );
+    setSleeveVariant(resolvedSleeve);
 
     setEditMode(false);
     setError("");
@@ -230,8 +276,15 @@ function AdminProductDetailsClient() {
       return;
     }
 
-    if (!["normal", "embroidery", "sublimation"].includes(customizationMethod)) {
+    if (!isValidCustomizationForSection(customizationMethod, section)) {
       setError("Select a valid customization method.");
+      return;
+    }
+
+    if (
+      !["full-sleeve", "half-sleeve", "five-sleeve"].includes(sleeveVariant)
+    ) {
+      setError("Select a valid sleeve variant.");
       return;
     }
 
@@ -257,7 +310,9 @@ function AdminProductDetailsClient() {
       formData.append("name", name.trim());
       formData.append("price", String(numericPrice));
       formData.append("description", description.trim());
+      formData.append("section", section);
       formData.append("customizationMethod", customizationMethod);
+      formData.append("sleeveVariant", sleeveVariant);
 
       newImages.forEach(({ file }) => {
         formData.append("images", file);
@@ -280,11 +335,27 @@ function AdminProductDetailsClient() {
         throw new Error(data.message || "Failed to update product.");
       }
 
+      const updatedSection = normalizeProductSection(data.product.section);
+      const updatedSleeve =
+        data.product.sleeveVariant === "half-sleeve" ||
+        data.product.sleeveVariant === "five-sleeve"
+          ? data.product.sleeveVariant
+          : "full-sleeve";
+
       setProduct(data.product);
       setName(data.product.name);
       setPrice(String(data.product.price));
       setDescription(data.product.description);
-      setCustomizationMethod(data.product.customizationMethod);
+      setSection(updatedSection);
+      setCustomizationMethod(
+        isValidCustomizationForSection(
+          data.product.customizationMethod,
+          updatedSection
+        )
+          ? data.product.customizationMethod
+          : getCustomizationMethodsForSection(updatedSection)[0]
+      );
+      setSleeveVariant(updatedSleeve);
 
       newImages.forEach((image) => {
         URL.revokeObjectURL(image.preview);
@@ -602,6 +673,42 @@ function AdminProductDetailsClient() {
                   )}
                 </div>
 
+                {/* Product Section */}
+                <div>
+                  <label className="block text-sm font-semibold mb-2 text-black">
+                    Product Section
+                  </label>
+
+                  {editMode ? (
+                    <select
+                      value={section}
+                      onChange={(e) => {
+                        const nextSection = e.target.value as ProductSection;
+                        setSection(nextSection);
+                        const allowed =
+                          getCustomizationMethodsForSection(nextSection);
+                        if (!allowed.includes(customizationMethod)) {
+                          setCustomizationMethod(allowed[0]);
+                        }
+                      }}
+                      required
+                      className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none transition text-black"
+                    >
+                      {PRODUCT_SECTION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3">
+                      <span className="inline-block bg-[#EFECE4] border border-black/20 text-black px-3 py-1.5 rounded-lg text-sm font-semibold">
+                        {formatProductSection(product.section)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
                 {/* Customization Method */}
                 <div>
                   <label className="block text-sm font-semibold mb-2 text-black">
@@ -613,20 +720,55 @@ function AdminProductDetailsClient() {
                       value={customizationMethod}
                       onChange={(e) =>
                         setCustomizationMethod(
-                          e.target.value as CustomizationMethod
+                          e.target.value as ProductCustomizationMethod
                         )
                       }
                       required
                       className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none transition text-black"
                     >
-                      <option value="normal">Normal</option>
-                      <option value="embroidery">Embroidery</option>
-                      <option value="sublimation">Sublimation</option>
+                      {getCustomizationMethodsForSection(section).map(
+                        (method) => (
+                          <option key={method} value={method}>
+                            {formatCustomizationMethod(method)}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  ) : (
+                    <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3">
+                      <span className="inline-block bg-[#EFECE4] border border-black/20 text-black px-3 py-1.5 rounded-lg text-sm font-semibold">
+                        {formatCustomizationMethod(product.customizationMethod)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Sleeve Variant */}
+                <div>
+                  <label className="block text-sm font-semibold mb-2 text-black">
+                    Sleeve Variant
+                  </label>
+
+                  {editMode ? (
+                    <select
+                      value={sleeveVariant}
+                      onChange={(e) =>
+                        setSleeveVariant(e.target.value as SleeveVariant)
+                      }
+                      required
+                      className="w-full bg-[#FAF9F6] border border-black/20 focus:border-black rounded-xl px-4 py-3 outline-none transition text-black"
+                    >
+                      <option value="full-sleeve">Full Sleeve</option>
+                      <option value="half-sleeve">Half Sleeve</option>
+                      <option value="five-sleeve">Five Sleeve</option>
                     </select>
                   ) : (
                     <div className="bg-[#FAF9F6] border border-black/10 rounded-xl px-4 py-3">
                       <span className="inline-block bg-[#EFECE4] border border-black/20 text-black px-3 py-1.5 rounded-lg text-sm font-semibold capitalize">
-                        {product.customizationMethod}
+                        {(product.sleeveVariant || "full-sleeve").replace(
+                          /-/g,
+                          " "
+                        )}
                       </span>
                     </div>
                   )}

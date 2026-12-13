@@ -8,6 +8,7 @@ import {
 } from "@/app/types/shop";
 
 export type ShopSearchParams = Promise<{
+  section?: string | string[];
   method?: string | string[];
   minPrice?: string | string[];
   maxPrice?: string | string[];
@@ -61,6 +62,7 @@ async function ShopDataLoader({
   const resolved = await searchParams;
 
   const initialFilters = normalizeShopFilters({
+    section: firstParam(resolved.section),
     method: firstParam(resolved.method),
     minPrice: firstParam(resolved.minPrice),
     maxPrice: firstParam(resolved.maxPrice),

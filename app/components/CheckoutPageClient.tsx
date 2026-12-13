@@ -26,14 +26,18 @@ import {
   sanitizeProductId,
 } from "@/app/types/cart";
 import {
+  getSizesForSection,
+  isValidSizeForSection,
   parsePhoneNumber,
   sanitizeOrderSize,
-  VALID_PRODUCT_SIZES,
   type CreateRazorpayOrderResponse,
   type ProductSize,
   type VerifyRazorpayPaymentResponse,
 } from "@/app/types/order";
-import type { ShopProduct } from "@/app/types/shop";
+import {
+  formatCustomizationMethod,
+  type ShopProduct,
+} from "@/app/types/shop";
 
 interface RazorpayHandlerResponse {
   razorpay_order_id: string;
@@ -388,12 +392,21 @@ export default function CheckoutPageClient() {
   const checkoutItems: CheckoutLineItem[] = useMemo(() => {
     if (isBuyNowMode) {
       if (!effectiveBuyNowProduct) return [];
+      const validBuyNowSize = isValidSizeForSection(
+        buyNowSize,
+        effectiveBuyNowProduct.section
+      )
+        ? buyNowSize
+        : undefined;
       return [
         {
-          itemKey: makeCartItemKey(effectiveBuyNowProduct.id, buyNowSize ?? null),
+          itemKey: makeCartItemKey(
+            effectiveBuyNowProduct.id,
+            validBuyNowSize ?? null
+          ),
           product: effectiveBuyNowProduct,
           quantity: buyNowQty,
-          size: buyNowSize,
+          size: validBuyNowSize,
         },
       ];
     }
@@ -402,11 +415,14 @@ export default function CheckoutPageClient() {
     for (const [itemKey, entry] of Object.entries(cartItems)) {
       const product = productsById[entry.productId];
       if (!product) continue;
+      const validSize = isValidSizeForSection(entry.size, product.section)
+        ? entry.size ?? undefined
+        : undefined;
       items.push({
         itemKey,
         product,
         quantity: entry.quantity,
-        size: entry.size ?? undefined,
+        size: validSize,
       });
     }
     return items;
@@ -1428,7 +1444,7 @@ export default function CheckoutPageClient() {
                                     <option value="" disabled>
                                       Select
                                     </option>
-                                    {VALID_PRODUCT_SIZES.map((s) => (
+                                    {getSizesForSection(item.product.section).map((s) => (
                                       <option key={s} value={s}>
                                         {s}
                                       </option>
@@ -1437,7 +1453,9 @@ export default function CheckoutPageClient() {
                                 </label>
                               )}
                               <span className="px-2 py-0.5 rounded bg-white border border-black/10 font-mono text-[10px] uppercase text-black/75">
-                                {item.product.customizationMethod}
+                                {formatCustomizationMethod(
+                                  item.product.customizationMethod
+                                )}
                               </span>
                             </div>
                           </div>

@@ -6,6 +6,7 @@ export async function GET(req: NextRequest) {
   const searchParams = req.nextUrl.searchParams;
 
   const rawFilters = {
+    section: searchParams.get("section"),
     method: searchParams.get("method"),
     minPrice: searchParams.get("minPrice"),
     maxPrice: searchParams.get("maxPrice"),

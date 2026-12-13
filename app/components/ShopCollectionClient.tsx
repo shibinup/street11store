@@ -12,7 +12,10 @@ import {
 } from "@/app/hooks/useCollectionProducts";
 import {
   DEFAULT_SHOP_FILTERS,
+  formatCustomizationMethod,
+  formatProductSection,
   type CustomizationFilter,
+  type SectionFilter,
   type ShopFilterState,
   type ShopPageResponse,
   type SleeveFilter,
@@ -21,15 +24,64 @@ import {
 const FALLBACK_IMG =
   "https://images.unsplash.com/photo-1517466787929-bc90951d0974?q=80&w=800&auto=format&fit=crop";
 
+const SECTION_OPTIONS: {
+  value: SectionFilter;
+  label: string;
+}[] = [
+  { value: "all", label: "All Sections" },
+  { value: "normal", label: "Normal" },
+  { value: "kids", label: "Kids Section" },
+  { value: "imported", label: "Imported Kits" },
+];
+
 const CUSTOMIZATION_OPTIONS: {
   value: CustomizationFilter;
   label: string;
   hint: string;
+  sections: ("normal" | "kids" | "imported")[];
 }[] = [
-  { value: "all", label: "All", hint: "Every vault kit & piece" },
-  { value: "embroidery", label: "Embroidery", hint: "High-density stitched crest" },
-  { value: "sublimation", label: "Sublimation", hint: "Fade-proof all-over print" },
-  { value: "normal", label: "Normal", hint: "Standard matchday finish" },
+  {
+    value: "all",
+    label: "All",
+    hint: "Every vault kit & piece",
+    sections: ["normal", "kids", "imported"],
+  },
+  {
+    value: "embroidery",
+    label: "Embroidery",
+    hint: "High-density stitched crest",
+    sections: ["normal", "kids"],
+  },
+  {
+    value: "sublimation",
+    label: "Sublimation",
+    hint: "Fade-proof all-over print",
+    sections: ["normal", "kids"],
+  },
+  {
+    value: "normal",
+    label: "Normal",
+    hint: "Standard matchday finish",
+    sections: ["normal", "kids"],
+  },
+  {
+    value: "player-version",
+    label: "Player Version",
+    hint: "Match-issue imported fit",
+    sections: ["imported"],
+  },
+  {
+    value: "master-edition",
+    label: "Master Edition",
+    hint: "Premium imported master grade",
+    sections: ["imported"],
+  },
+  {
+    value: "fan-edition",
+    label: "Fan Edition",
+    hint: "Classic imported supporter fit",
+    sections: ["imported"],
+  },
 ];
 
 const SLEEVE_OPTIONS: { value: SleeveFilter; label: string }[] = [
@@ -57,6 +109,7 @@ interface ShopCollectionClientProps {
 
 function toDraftValues(filters: ShopFilterState): DraftFilterValues {
   return {
+    section: filters.section,
     method: filters.method,
     minPrice: filters.minPrice !== null ? String(filters.minPrice) : "",
     maxPrice: filters.maxPrice !== null ? String(filters.maxPrice) : "",
@@ -110,12 +163,22 @@ export default function ShopCollectionClient({
   const hasUnappliedFilterChanges = useMemo(() => {
     const candidate = handleFiltering(draftFilters, committedFilters.search);
     return (
+      candidate.section !== committedFilters.section ||
       candidate.method !== committedFilters.method ||
       candidate.minPrice !== committedFilters.minPrice ||
       candidate.maxPrice !== committedFilters.maxPrice ||
       candidate.sleeve !== committedFilters.sleeve
     );
   }, [draftFilters, committedFilters]);
+
+  const visibleCustomizationOptions = useMemo(() => {
+    if (draftFilters.section === "all") {
+      return CUSTOMIZATION_OPTIONS;
+    }
+    return CUSTOMIZATION_OPTIONS.filter((opt) =>
+      opt.sections.includes(draftFilters.section as "normal" | "kids" | "imported")
+    );
+  }, [draftFilters.section]);
 
   // Apply filter button click handler
   const onApplyFilters = (e?: React.FormEvent) => {
@@ -170,6 +233,7 @@ export default function ShopCollectionClient({
   };
 
   const hasActiveFiltersOrSearch =
+    committedFilters.section !== "all" ||
     committedFilters.method !== "all" ||
     committedFilters.minPrice !== null ||
     committedFilters.maxPrice !== null ||
@@ -283,9 +347,14 @@ export default function ShopCollectionClient({
 
           {/* ACTIVE FILTER CHIPS */}
           <div className="flex flex-wrap items-center gap-2">
+            {committedFilters.section !== "all" && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-black text-xs font-mono uppercase">
+                Section: {formatProductSection(committedFilters.section)}
+              </span>
+            )}
             {committedFilters.method !== "all" && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-black text-xs font-mono uppercase">
-                Option: {committedFilters.method}
+                Option: {formatCustomizationMethod(committedFilters.method)}
               </span>
             )}
             {(committedFilters.minPrice !== null ||
@@ -347,13 +416,56 @@ export default function ShopCollectionClient({
                 )}
               </div>
 
-              {/* CUSTOMIZATION OPTION FILTER */}
+              {/* PRODUCT SECTION FILTER */}
               <div className="space-y-2.5">
+                <span className="block font-bebas text-lg uppercase tracking-wider text-black">
+                  Product Section
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {SECTION_OPTIONS.map((opt) => {
+                    const selected = draftFilters.section === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() =>
+                          setDraftFilters((prev) => {
+                            const nextMethodValid =
+                              opt.value === "all" ||
+                              prev.method === "all" ||
+                              CUSTOMIZATION_OPTIONS.some(
+                                (c) =>
+                                  c.value === prev.method &&
+                                  c.sections.includes(opt.value as "normal" | "kids" | "imported")
+                              );
+                            return {
+                              ...prev,
+                              section: opt.value,
+                              method: nextMethodValid ? prev.method : "all",
+                            };
+                          })
+                        }
+                        aria-pressed={selected}
+                        className={`px-3 py-2 rounded-xl text-xs font-mono uppercase border transition-colors cursor-pointer text-left ${
+                          selected
+                            ? "bg-black text-[#FAF9F6] border-black"
+                            : "bg-[#F7F5F0] text-black border-black/15 hover:border-black"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* CUSTOMIZATION OPTION FILTER */}
+              <div className="space-y-2.5 pt-2 border-t border-black/10">
                 <span className="block font-bebas text-lg uppercase tracking-wider text-black">
                   Customization Option
                 </span>
                 <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-                  {CUSTOMIZATION_OPTIONS.map((opt) => {
+                  {visibleCustomizationOptions.map((opt) => {
                     const selected = draftFilters.method === opt.value;
                     return (
                       <button
@@ -611,7 +723,9 @@ export default function ShopCollectionClient({
                             {/* COMPACT BADGES */}
                             <div className="absolute top-2 left-2 flex flex-wrap gap-1 z-10">
                               <span className="px-1.5 sm:px-2 py-0.5 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[8px] sm:text-[10px] font-bold uppercase tracking-wider">
-                                {product.customizationMethod}
+                                {formatCustomizationMethod(
+                                  product.customizationMethod
+                                )}
                               </span>
                               {product.sleeveVariant && (
                                 <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#FAF9F6]/95 border border-black/20 text-black font-mono text-[9px] uppercase tracking-wider">
