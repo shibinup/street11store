@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   CartIcon,
@@ -62,8 +63,9 @@ const NAV_ITEMS: NavItem[] = [
  * - sm+: fixed width, right aligned, sits under the 80px header.
  * - lg+: right edge aligns with the 7xl container.
  */
-const PANEL_POSITION =
-  "fixed z-50 top-[72px] sm:top-[92px] inset-x-3 sm:inset-x-auto sm:right-6 lg:right-[max(calc((100vw-1280px)/2),24px)]";
+const PANEL_TOP = "fixed z-50 top-[64px] sm:top-[72px] inset-x-3 sm:inset-x-auto";
+const MENU_POSITION = `${PANEL_TOP} sm:left-6`;
+const ACCOUNT_POSITION = `${PANEL_TOP} sm:right-6 lg:right-[max(calc((100vw-1280px)/2),24px)]`;
 
 export default function UserNavbar() {
   const pathname = usePathname();
@@ -141,87 +143,96 @@ export default function UserNavbar() {
 
       {/* STICKY HEADER */}
       <header className="sticky top-0 z-40 backdrop-blur-xl bg-[#FAF9F6]/90 border-b border-black/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
-          {/* LOGO */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          {/* LEFT: HAMBURGER (mobile/tablet) + INLINE NAVIGATION (desktop) */}
+          <div className="flex items-center justify-start gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setIsOpen(!isOpen)}
+              className="lg:hidden group h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center rounded-md text-black hover:bg-black/5 transition-colors cursor-pointer"
+              aria-expanded={isOpen}
+              aria-label="Toggle navigation menu"
+            >
+              <div className="flex flex-col justify-center items-center gap-1 w-4 h-4">
+                <span className="w-4 h-[2px] bg-current rounded-full" />
+                <span className="w-3 h-[2px] bg-current rounded-full self-start group-hover:w-4 transition-all" />
+                <span className="w-4 h-[2px] bg-current rounded-full" />
+              </div>
+            </button>
+
+            <nav
+              aria-label="Primary Navigation"
+              className="hidden lg:flex items-center gap-4 xl:gap-5"
+            >
+              {[
+                { label: "Home", href: "/" },
+                { label: "Shop", href: "/shop" },
+                { label: "About us", href: "/about-us" },
+                { label: "Contact us", href: "/contact-us" },
+                { label: "Tracking", href: "/tracking" },
+                { label: "Returns", href: "/returns" },
+              ].map((item) => {
+                const active =
+                  item.href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(item.href);
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`font-bebas text-sm xl:text-base tracking-wider uppercase whitespace-nowrap transition-all relative py-1 ${
+                      active
+                        ? "text-black after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-black"
+                        : "text-black/70 hover:text-black"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* CENTER: LOGO */}
           <Link
             href="/"
-            className="flex items-center gap-2 sm:gap-3 group min-w-0 shrink"
+            aria-label="Street 11 home"
+            className="flex items-center justify-center shrink-0"
           >
-            <div className="w-9 h-9 sm:w-11 sm:h-11 shrink-0 bg-black rounded-lg flex items-center justify-center font-bebas text-[#FAF9F6] text-xl sm:text-2xl tracking-wider shadow-sm transform -skew-x-6 group-hover:scale-105 transition-all">
-              11
-            </div>
-
-            <div className="min-w-0">
-              <div className="font-bebas text-xl sm:text-2xl lg:text-3xl tracking-wide uppercase text-black flex items-center gap-1.5 sm:gap-2 leading-none whitespace-nowrap">
-                STREET 11
-                <span className="hidden min-[380px]:inline text-[9px] sm:text-[10px] bg-black/5 text-black px-1.5 py-0.5 rounded border border-black/20 font-mono tracking-normal">
-                  PRO
-                </span>
-              </div>
-
-              <p className="hidden sm:block text-[10px] text-black/65 tracking-widest uppercase font-mono mt-0.5 truncate">
-                The Football Custom Vault
-              </p>
-            </div>
+            <Image
+              src="/logo.jpg"
+              alt="Street 11"
+              width={160}
+              height={48}
+              priority
+              className="h-9 sm:h-11 w-auto object-contain"
+            />
           </Link>
 
-          {/* DESKTOP INLINE NAVIGATION */}
-          <nav
-            aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-4 xl:gap-6"
-          >
-            {[
-              { label: "Home", href: "/" },
-              { label: "Shop", href: "/shop" },
-              { label: "About us", href: "/about-us" },
-              { label: "Contact us", href: "/contact-us" },
-              { label: "Tracking", href: "/tracking" },
-              { label: "Returns", href: "/returns" },
-            ].map((item) => {
-              const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`font-bebas text-base xl:text-lg tracking-wider uppercase whitespace-nowrap transition-all relative py-1 ${
-                    active
-                      ? "text-black after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-black"
-                      : "text-black/70 hover:text-black"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* HEADER ACTIONS */}
-          <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 shrink-0">
+          {/* RIGHT: ACCOUNT + CART */}
+          <div className="flex items-center justify-end gap-0.5 sm:gap-1 min-w-0">
             {/* ACCOUNT */}
             <button
               type="button"
               onClick={() => setIsAccountOpen(!isAccountOpen)}
-              className={`h-10 min-w-10 sm:h-11 px-2.5 sm:px-3.5 rounded-lg border transition-all flex items-center justify-center gap-2 group relative shadow-xs cursor-pointer ${
+              className={`h-8 min-w-8 sm:h-9 px-2 sm:px-2.5 rounded-md transition-colors flex items-center justify-center gap-1.5 group relative cursor-pointer ${
                 isAccountOpen
-                  ? "bg-black text-[#F7F5F0] border-black"
-                  : "bg-[#F7F5F0] text-black border-black/20 hover:border-black hover:bg-[#EFECE4]"
+                  ? "bg-black text-[#F7F5F0]"
+                  : "text-black hover:bg-black/5"
               }`}
               aria-expanded={isAccountOpen}
               aria-label="Account"
             >
-              <UserIcon className="w-5 h-5 shrink-0 transition-transform group-hover:scale-105" />
+              <UserIcon className="w-4 h-4 shrink-0" />
 
-              <span className="hidden md:inline font-bebas text-base lg:text-lg tracking-wider uppercase leading-none pt-0.5">
+              <span className="hidden md:inline font-bebas text-sm tracking-wider uppercase leading-none pt-0.5">
                 Account
               </span>
 
               {user && (
                 <span
-                  className={`w-2 h-2 rounded-full shrink-0 max-md:absolute max-md:top-1 max-md:right-1 ${
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 max-md:absolute max-md:top-1 max-md:right-1 ${
                     isAccountOpen ? "bg-[#F7F5F0]" : "bg-black"
                   }`}
                   title="Signed in"
@@ -229,43 +240,22 @@ export default function UserNavbar() {
               )}
             </button>
 
-            {/* HAMBURGER */}
-            <button
-              type="button"
-              onClick={() => setIsOpen(!isOpen)}
-              className="group h-10 min-w-10 sm:h-11 flex items-center justify-center gap-2.5 px-2.5 sm:px-3.5 rounded-lg border border-black bg-[#FAF9F6] hover:bg-black text-black hover:text-[#FAF9F6] transition-all duration-300 shadow-xs cursor-pointer"
-              aria-expanded={isOpen}
-              aria-label="Toggle navigation menu"
-            >
-              <div className="flex flex-col justify-center items-center gap-1.5 w-5 sm:w-6 h-5">
-                <span className="w-5 sm:w-6 h-[2px] bg-current rounded-full" />
-                <span className="w-3.5 sm:w-4 h-[2px] bg-current rounded-full group-hover:w-5 sm:group-hover:w-6 transition-all" />
-                <span className="w-5 sm:w-6 h-[2px] bg-current rounded-full" />
-              </div>
-
-              <span className="text-xs font-mono font-black uppercase tracking-widest hidden md:inline">
-                Menu
-              </span>
-            </button>
-
             {/* CART */}
             <Link
               href="/cart"
-              className="h-10 min-w-10 sm:h-11 px-2.5 sm:px-3 rounded-lg border border-black/15 bg-[#FAF9F6] text-black hover:border-black hover:bg-[#EFECE4] transition-all flex items-center justify-center gap-1.5 sm:gap-2 group relative shadow-xs"
+              className="h-8 min-w-8 sm:h-9 px-2 sm:px-2.5 rounded-md text-black hover:bg-black/5 transition-colors flex items-center justify-center gap-1.5 group relative"
               aria-label={`View shopping cart (${cartCount} items)`}
             >
-              <CartIcon className="w-5 h-5 shrink-0 text-black group-hover:scale-110 transition-transform" />
+              <CartIcon className="w-4 h-4 shrink-0 text-black" />
 
-              <span className="hidden md:inline text-xs font-mono font-bold uppercase tracking-wider text-black">
+              <span className="hidden md:inline font-bebas text-sm tracking-wider uppercase leading-none pt-0.5">
                 Cart
               </span>
 
-              {cartCount > 0 ? (
-                <span className="min-w-[18px] sm:min-w-[20px] h-[18px] sm:h-5 px-1 sm:px-1.5 rounded-full bg-black text-[#FAF9F6] font-mono text-[10px] font-bold flex items-center justify-center leading-none max-md:absolute max-md:-top-1.5 max-md:-right-1.5">
+              {cartCount > 0 && (
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-black text-[#FAF9F6] font-mono text-[9px] font-bold flex items-center justify-center leading-none max-md:absolute max-md:-top-0.5 max-md:-right-0.5">
                   {cartCount > 99 ? "99+" : cartCount}
                 </span>
-              ) : (
-                <span className="hidden md:block w-2 h-2 rounded-full bg-black/30" />
               )}
             </Link>
           </div>
@@ -287,7 +277,7 @@ export default function UserNavbar() {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation Menu"
-            className={`${PANEL_POSITION} sm:w-[390px] max-h-[calc(100dvh-88px)] sm:max-h-[calc(100dvh-112px)] overflow-y-auto overscroll-contain rounded-2xl border border-black/15 bg-[#FAF9F6]/[0.98] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)]`}
+            className={`${MENU_POSITION} sm:w-[390px] max-h-[calc(100dvh-76px)] sm:max-h-[calc(100dvh-88px)] overflow-y-auto overscroll-contain rounded-2xl border border-black/15 bg-[#FAF9F6]/[0.98] backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.18)]`}
           >
             {/* PANEL HEADER */}
             <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-[#FAF9F6] border-b border-black/10">
@@ -435,7 +425,7 @@ export default function UserNavbar() {
             role="dialog"
             aria-modal="true"
             aria-label="Account Menu"
-            className={`${PANEL_POSITION} sm:w-[370px] max-h-[calc(100dvh-88px)] sm:max-h-[calc(100dvh-112px)] overflow-y-auto overscroll-contain rounded-2xl border border-black/20 bg-[#F7F5F0] text-black shadow-[0_24px_80px_rgba(0,0,0,0.18)]`}
+            className={`${ACCOUNT_POSITION} sm:w-[370px] max-h-[calc(100dvh-76px)] sm:max-h-[calc(100dvh-88px)] overflow-y-auto overscroll-contain rounded-2xl border border-black/20 bg-[#F7F5F0] text-black shadow-[0_24px_80px_rgba(0,0,0,0.18)]`}
           >
             {/* ACCOUNT HEADER */}
             <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-[#FAF9F6] border-b border-black/10">
