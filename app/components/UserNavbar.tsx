@@ -201,7 +201,7 @@ export default function UserNavbar() {
             className="flex items-center justify-center shrink-0"
           >
             <Image
-              src="/logo.jpg"
+              src="/logo2.png"
               alt="Street 11"
               width={160}
               height={48}
