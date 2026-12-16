@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import Loading from "@/app/components/loading";
@@ -136,7 +137,14 @@ function AdminOrdersClient() {
         {/* TOP HEADER */}
         <header className="mb-8 flex flex-col gap-5 border-b border-black/15 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2">
+            <div className="mb-2 flex items-center gap-2.5">
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={80}
+                height={40}
+                className="h-6 w-auto object-contain"
+              />
               <span className="h-2 w-2 rounded-full bg-black" />
               <span className="text-xs font-mono font-semibold uppercase tracking-[0.2em] text-black/70">
                 Street11Store Fulfillment

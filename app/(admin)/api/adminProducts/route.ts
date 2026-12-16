@@ -5,6 +5,7 @@ import {
 } from "next/cache";
 import { FieldPath } from "firebase-admin/firestore";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
+import { deleteProductImagesFromStorage } from "@/app/lib/productStorageServer";
 import { normalizeProductSection, type ProductSection } from "@/app/types/shop";
 
 
@@ -563,6 +564,8 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
+    const existingData = productSnap.data() ?? {};
+
     // 5. Delete from Firestore.
     await productRef.delete();
 
@@ -578,8 +581,19 @@ export async function DELETE(req: NextRequest) {
     revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
     revalidateTag(`product:${productId}`, "max");
     revalidateTag(HOME_PRODUCT_CACHE, "max");
-    
-    // 7. Return success.
+
+    // 7. Delete product images from Firebase Cloud Storage.
+    await deleteProductImagesFromStorage({
+      storagePaths: existingData.imageStoragePaths,
+      imageUrls: [
+        ...(Array.isArray(existingData.images) ? existingData.images : []),
+        ...(typeof existingData.imageUrl === "string"
+          ? [existingData.imageUrl]
+          : []),
+      ],
+    });
+
+    // 8. Return success.
     return privateJson({
       success: true,
       message: "Product deleted successfully",

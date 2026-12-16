@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 
 export const metadata: Metadata = {
   title: "About Us | Street 11 Store",
@@ -87,9 +88,13 @@ export default function AboutUsPage() {
             <div className="absolute -right-12 -top-12 w-52 h-52 rounded-full border border-black/5 group-hover:scale-125 transition-transform duration-700 pointer-events-none" />
 
             <div className="relative z-10">
-              <div className="w-14 h-14 rounded-xl bg-black text-[#F7F5F0] flex items-center justify-center mb-8 font-bebas text-3xl -skew-x-6">
-                11
-              </div>
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={140}
+                height={70}
+                className="h-11 sm:h-12 w-auto object-contain mb-8"
+              />
 
               <span className="text-xs font-mono uppercase tracking-[0.2em] text-black/55">
                 Who We Are

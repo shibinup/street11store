@@ -6,6 +6,7 @@ import { auth } from "@/app/lib/firebase";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -79,22 +80,14 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md space-y-8">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-black text-[#FAF9F6] shadow-editorial">
-            <svg
-              className="h-8 w-8 text-[#FAF9F6]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"
-              />
-            </svg>
-          </div>
+          <Image
+            src="/logo2.png"
+            alt="Street 11 Store"
+            width={160}
+            height={80}
+            priority
+            className="h-14 w-auto object-contain"
+          />
 
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-black/20 bg-[#EFECE4] px-3 py-1 text-xs font-mono font-semibold tracking-wide text-black uppercase">
             <span className="h-1.5 w-1.5 rounded-full bg-black animate-pulse" />

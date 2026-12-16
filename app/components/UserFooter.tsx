@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function UserFooter() {
   return (
@@ -11,9 +12,13 @@ export default function UserFooter() {
           {/* BRAND */}
           <div className="space-y-4">
             <Link href="/" className="inline-flex items-center gap-3">
-              <div className="w-10 h-10 bg-black rounded-lg flex items-center justify-center font-bebas text-[#FAF9F6] text-2xl shadow-sm transform -skew-x-6">
-                11
-              </div>
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={120}
+                height={48}
+                className="h-9 sm:h-10 w-auto object-contain shrink-0"
+              />
               <span className="font-bebas text-2xl uppercase tracking-wide text-black">
                 STREET 11 STORE
               </span>

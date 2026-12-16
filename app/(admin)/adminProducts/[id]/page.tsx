@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
 import { auth } from "@/app/lib/firebase";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import Loading from "@/app/components/loading";
@@ -65,6 +66,7 @@ function AdminProductDetailsClient() {
   const [sleeveVariant, setSleeveVariant] =
     useState<SleeveVariant>("full-sleeve");
 
+  const [keptExistingImages, setKeptExistingImages] = useState<string[]>([]);
   const [newImages, setNewImages] = useState<ImagePreview[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -121,6 +123,12 @@ function AdminProductDetailsClient() {
             : "full-sleeve";
 
         setProduct(fetchedProduct);
+        const initialImages = fetchedProduct.images?.length
+          ? fetchedProduct.images
+          : fetchedProduct.imageUrl
+            ? [fetchedProduct.imageUrl]
+            : [];
+        setKeptExistingImages(initialImages);
         setName(fetchedProduct.name);
         setPrice(String(fetchedProduct.price));
         setDescription(fetchedProduct.description);
@@ -163,8 +171,8 @@ function AdminProductDetailsClient() {
     setError("");
     setSuccess("");
 
-    if (selectedFiles.length + newImages.length > 3) {
-      setError("You can select a maximum of 3 new images.");
+    if (keptExistingImages.length + newImages.length + selectedFiles.length > 3) {
+      setError("A product can have a maximum of 3 images total.");
       e.target.value = "";
       return;
     }
@@ -198,6 +206,15 @@ function AdminProductDetailsClient() {
     e.target.value = "";
   };
 
+  const removeExistingImage = (index: number) => {
+    if (keptExistingImages.length + newImages.length <= 1) {
+      setError("A product must have at least 1 image. Add a new image before removing the last one.");
+      return;
+    }
+    setError("");
+    setKeptExistingImages((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const removeNewImage = (index: number) => {
     setNewImages((prev) => {
       URL.revokeObjectURL(prev[index].preview);
@@ -213,6 +230,12 @@ function AdminProductDetailsClient() {
     });
 
     setNewImages([]);
+    const initialImages = product.images?.length
+      ? product.images
+      : product.imageUrl
+        ? [product.imageUrl]
+        : [];
+    setKeptExistingImages(initialImages);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -288,8 +311,10 @@ function AdminProductDetailsClient() {
       return;
     }
 
-    if (newImages.length > 3) {
-      setError("Maximum 3 images are allowed.");
+    const totalImagesCount = keptExistingImages.length + newImages.length;
+
+    if (totalImagesCount < 1 || totalImagesCount > 3) {
+      setError("Product must have between 1 and 3 images.");
       return;
     }
 
@@ -313,6 +338,7 @@ function AdminProductDetailsClient() {
       formData.append("section", section);
       formData.append("customizationMethod", customizationMethod);
       formData.append("sleeveVariant", sleeveVariant);
+      formData.append("keptImages", JSON.stringify(keptExistingImages));
 
       newImages.forEach(({ file }) => {
         formData.append("images", file);
@@ -343,6 +369,12 @@ function AdminProductDetailsClient() {
           : "full-sleeve";
 
       setProduct(data.product);
+      const savedImages = data.product.images?.length
+        ? data.product.images
+        : data.product.imageUrl
+          ? [data.product.imageUrl]
+          : [];
+      setKeptExistingImages(savedImages);
       setName(data.product.name);
       setPrice(String(data.product.price));
       setDescription(data.product.description);
@@ -420,15 +452,27 @@ function AdminProductDetailsClient() {
       ? [product.imageUrl]
       : [];
 
+  const displayedExistingImages = editMode ? keptExistingImages : existingImages;
+  const totalSelectedImages = keptExistingImages.length + newImages.length;
+
   return (
     <main className="min-h-screen bg-[#F7F5F0] text-black px-4 py-6 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-8 border-b border-black/15 pb-6">
           <div>
-            <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em] mb-2">
-              STREET 11 STORE
-            </p>
+            <div className="flex items-center gap-2.5 mb-2">
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={80}
+                height={40}
+                className="h-6 w-auto object-contain"
+              />
+              <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em]">
+                STREET 11 STORE
+              </p>
+            </div>
 
             <h1 className="font-bebas text-4xl sm:text-5xl uppercase tracking-wide text-black leading-none">
               Product Details
@@ -487,13 +531,13 @@ function AdminProductDetailsClient() {
                 </h2>
 
                 <span className="text-black font-mono text-xs font-bold bg-[#EFECE4] px-2.5 py-1 rounded border border-black/15">
-                  {existingImages.length} Images
+                  {editMode ? `${totalSelectedImages}/3` : `${displayedExistingImages.length} Images`}
                 </span>
               </div>
 
               {/* Existing images */}
               <div className="grid grid-cols-2 gap-3">
-                {existingImages.map((image, index) => (
+                {displayedExistingImages.map((image, index) => (
                   <div
                     key={`${image}-${index}`}
                     className="relative aspect-square rounded-xl overflow-hidden border border-black/15 bg-[#EFECE4]"
@@ -504,6 +548,17 @@ function AdminProductDetailsClient() {
                       alt={`Product image ${index + 1}`}
                       className="w-full h-full object-cover"
                     />
+
+                    {editMode && totalSelectedImages > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeExistingImage(index)}
+                        aria-label={`Delete existing image ${index + 1}`}
+                        className="absolute top-2 right-2 w-8 h-8 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    )}
 
                     <span className="absolute bottom-2 left-2 bg-[#FAF9F6]/90 border border-black/20 text-black text-xs px-2 py-1 rounded-md font-mono font-bold">
                       {index + 1}
@@ -517,12 +572,11 @@ function AdminProductDetailsClient() {
                 <div className="mt-6 space-y-4">
                   <div className="border-t border-black/10 pt-5">
                     <h3 className="font-semibold text-sm mb-2 text-black">
-                      Replace Product Images
+                      Manage Product Images
                     </h3>
 
                     <p className="text-xs text-black/60 mb-4">
-                      Selecting new images will replace all existing images.
-                      Leave empty to keep the current images.
+                      Remove unwanted existing images or add new ones (1–3 images total). Removed images are deleted from Firebase Storage when you save.
                     </p>
 
                     <input
@@ -534,7 +588,7 @@ function AdminProductDetailsClient() {
                       className="hidden"
                     />
 
-                    {newImages.length < 3 && (
+                    {totalSelectedImages < 3 && (
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
@@ -543,7 +597,7 @@ function AdminProductDetailsClient() {
                         <span className="text-black text-3xl">+</span>
 
                         <p className="text-sm font-semibold mt-2 text-black">
-                          Choose New Images
+                          Add Images ({3 - totalSelectedImages} remaining)
                         </p>
 
                         <p className="text-xs text-black/55 mt-1">

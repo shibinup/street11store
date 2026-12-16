@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { auth } from "@/app/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
@@ -223,9 +224,18 @@ export default function AddProductPage() {
         {/* Header */}
         <header className="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-black/15 pb-6">
           <div>
-            <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em] uppercase mb-2">
-              STREET 11 STORE
-            </p>
+            <div className="flex items-center gap-2.5 mb-2">
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={80}
+                height={40}
+                className="h-6 w-auto object-contain"
+              />
+              <p className="text-black/65 font-mono text-xs font-bold tracking-[0.3em] uppercase">
+                STREET 11 STORE
+              </p>
+            </div>
 
             <h1 className="font-bebas text-4xl sm:text-5xl tracking-wide uppercase text-black leading-none">
               Add New Product

@@ -282,9 +282,13 @@ export default function UserNavbar() {
             {/* PANEL HEADER */}
             <div className="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 bg-[#FAF9F6] border-b border-black/10">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 shrink-0 bg-black rounded-lg flex items-center justify-center font-bebas text-[#FAF9F6] text-xl -skew-x-6">
-                  11
-                </div>
+                <Image
+                  src="/logo2.png"
+                  alt="Street 11"
+                  width={96}
+                  height={48}
+                  className="h-8 w-auto object-contain shrink-0"
+                />
 
                 <div className="min-w-0">
                   <h2 className="font-bebas text-lg uppercase text-black tracking-wide leading-none">

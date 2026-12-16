@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   title: "Street 11 Store | Pro Football Kits & Custom Vault",
   description:
     "Official football matchday kits, custom embroidery & sublimation gear, and iconic player celebration apparel.",
+  icons: {
+    icon: "/logo2.png",
+    apple: "/logo2.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

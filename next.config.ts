@@ -6,6 +6,16 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [75, 90, 100],
     formats: ["image/avif", "image/webp"],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "firebasestorage.googleapis.com",
+      },
+      {
+        protocol: "https",
+        hostname: "storage.googleapis.com",
+      },
+    ],
   },
   async rewrites() {
     return [

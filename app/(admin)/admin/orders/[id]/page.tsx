@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import Loading from "@/app/components/loading";
@@ -241,6 +242,13 @@ function AdminOrderDetailClient() {
         <header className="mb-8 flex flex-col gap-5 border-b border-black/15 pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
+              <Image
+                src="/logo2.png"
+                alt="Street 11 Store"
+                width={80}
+                height={40}
+                className="h-6 w-auto object-contain mr-1"
+              />
               <span className="inline-flex items-center gap-1.5 rounded-full border border-black/15 bg-[#EFECE4] px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider">
                 <span className="h-1.5 w-1.5 rounded-full bg-black" />
                 Order Detail

@@ -3,7 +3,17 @@ import {
   unstable_cache,
   revalidateTag,
 } from "next/cache";
-import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
+import { adminDb, adminAuth, FIREBASE_STORAGE_BUCKET } from "@/app/lib/firebaseAdmin";
+import {
+  deleteProductImagesFromStorage,
+  deleteStoragePaths,
+  extractStoragePathFromUrl,
+  PRODUCT_IMAGE_MAX_COUNT,
+  PRODUCT_IMAGE_MIN_COUNT,
+  uploadProductImagesToStorage,
+  validateProductImageFiles,
+  type UploadedProductImage,
+} from "@/app/lib/productStorageServer";
 import { FieldValue } from "firebase-admin/firestore";
 import {
   isValidCustomizationForSection,
@@ -12,18 +22,8 @@ import {
   type ProductSection,
 } from "@/app/types/shop";
 
-
-
-const MAX_IMAGES = 3;
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_NAME_LENGTH = 100;
 const MAX_DESCRIPTION_LENGTH = 2000;
-
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
 
 const ALLOWED_SECTIONS = ["normal", "kids", "imported"] as const;
 const ALLOWED_SLEEVE_VARIANTS = [
@@ -36,24 +36,7 @@ type SleeveVariant = (typeof ALLOWED_SLEEVE_VARIANTS)[number];
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
 const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
-const HOME_PRODUCT_CACHE="homeproducts"
-
-interface UploadedImage {
-  url: string;
-  deleteUrl: string | null;
-  name: string;
-}
-
-interface ImgBBResponse {
-  success: boolean;
-  data?: {
-    url: string;
-    delete_url?: string;
-  };
-  error?: {
-    message?: string;
-  };
-}
+const HOME_PRODUCT_CACHE = "homeproducts";
 
 interface RouteContext {
   params: Promise<{
@@ -243,115 +226,6 @@ async function getCachedProduct(productId: string) {
 }
 
 /**
- * Upload image to ImgBB.
- */
-async function uploadToImgBB(
-  file: File
-): Promise<UploadedImage> {
-  const apiKey = process.env.IMGBB_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("ImgBB API key is not configured.");
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-
-  const formData = new FormData();
-
-  formData.append(
-    "image",
-    buffer.toString("base64")
-  );
-
-  formData.append(
-    "name",
-    file.name.replace(/\.[^/.]+$/, "")
-  );
-
-  const response = await fetch(
-    `https://api.imgbb.com/1/upload?key=${apiKey}`,
-    {
-      method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(30000),
-      cache: "no-store",
-    }
-  );
-
-  const result = (await response.json()) as ImgBBResponse;
-
-  if (
-    !response.ok ||
-    !result.success ||
-    !result.data?.url
-  ) {
-    throw new Error(
-      result.error?.message ||
-        "Failed to upload image to ImgBB."
-    );
-  }
-
-  return {
-    url: result.data.url,
-    deleteUrl: result.data.delete_url || null,
-    name: file.name,
-  };
-}
-
-/**
- * Delete newly uploaded ImgBB images if Firestore update fails.
- */
-async function deleteImgBBImages(
-  images: UploadedImage[]
-): Promise<void> {
-  await Promise.allSettled(
-    images.map(async (image) => {
-      if (!image.deleteUrl) return;
-
-      const response = await fetch(image.deleteUrl, {
-        method: "GET",
-        signal: AbortSignal.timeout(15000),
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        throw new Error(
-          `Failed to delete ImgBB image: ${image.name}`
-        );
-      }
-    })
-  );
-}
-
-/**
- * Validate image files.
- */
-function validateImages(files: FormDataEntryValue[]) {
-  if (files.length > MAX_IMAGES) {
-    return "Maximum 3 images are allowed.";
-  }
-
-  for (const file of files) {
-    if (!(file instanceof File)) {
-      return "Invalid image file.";
-    }
-
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return "Only JPG, PNG and WEBP images are allowed.";
-    }
-
-    if (
-      file.size === 0 ||
-      file.size > MAX_FILE_SIZE
-    ) {
-      return "Each image must be smaller than 5MB.";
-    }
-  }
-
-  return null;
-}
-
-/**
  * Invalidate product caches after successful update.
  *
  * expire: 0 forces the next request to fetch fresh data.
@@ -479,7 +353,7 @@ export async function PATCH(
   request: NextRequest,
   context: RouteContext
 ) {
-  let uploadedImages: UploadedImage[] = [];
+  let uploadedImages: UploadedProductImage[] = [];
   let firestoreUpdated = false;
 
   try {
@@ -540,6 +414,7 @@ export async function PATCH(
       "customizationMethod"
     );
     const rawSleeveVariant = formData.get("sleeveVariant");
+    const rawKeptImages = formData.get("keptImages");
 
     const files = formData.getAll("images");
 
@@ -686,29 +561,114 @@ export async function PATCH(
       );
     }
 
-    // 8. Validate existing images.
-    const existingImages: string[] =
-      Array.isArray(existingProduct.images)
-        ? existingProduct.images
-        : existingProduct.imageUrl
-          ? [existingProduct.imageUrl]
-          : [];
+    // 8. Validate existing images and optional keptImages list.
+    const existingImages: string[] = Array.isArray(existingProduct.images)
+      ? existingProduct.images.filter(
+          (img): img is string => typeof img === "string" && img.length > 0
+        )
+      : typeof existingProduct.imageUrl === "string" && existingProduct.imageUrl
+        ? [existingProduct.imageUrl]
+        : [];
 
-    if (
-      existingImages.length < 1 ||
-      existingImages.length > MAX_IMAGES
-    ) {
-      return privateJson(
-        {
-          success: false,
-          message: "Existing product images are invalid.",
-        },
-        400
-      );
+    const existingStoragePathsRaw: Array<string | null> = existingImages.map(
+      (url, index) => {
+        const stored =
+          Array.isArray(existingProduct.imageStoragePaths) &&
+          typeof existingProduct.imageStoragePaths[index] === "string"
+            ? existingProduct.imageStoragePaths[index]
+            : null;
+        return (
+          stored || extractStoragePathFromUrl(url, FIREBASE_STORAGE_BUCKET)
+        );
+      }
+    );
+
+    // Determine which existing images are retained vs removed.
+    // - If `keptImages` is supplied, keep only those validated existing URLs + add new uploads.
+    // - If `keptImages` is omitted (legacy client), uploading new files replaces all existing images.
+    let keptPairs: Array<{ url: string; storagePath: string | null }> = [];
+    let removedPairs: Array<{ url: string; storagePath: string | null }> = [];
+
+    if (rawKeptImages !== null) {
+      if (typeof rawKeptImages !== "string") {
+        return privateJson(
+          {
+            success: false,
+            message: "Invalid keptImages payload.",
+          },
+          400
+        );
+      }
+
+      let parsedKept: unknown;
+      try {
+        parsedKept = JSON.parse(rawKeptImages);
+      } catch {
+        return privateJson(
+          {
+            success: false,
+            message: "Invalid keptImages JSON.",
+          },
+          400
+        );
+      }
+
+      if (
+        !Array.isArray(parsedKept) ||
+        !parsedKept.every((item) => typeof item === "string")
+      ) {
+        return privateJson(
+          {
+            success: false,
+            message: "keptImages must be an array of image URLs.",
+          },
+          400
+        );
+      }
+
+      const remainingIndices = new Set(existingImages.map((_, idx) => idx));
+      for (const keptUrl of parsedKept) {
+        const matchIdx = Array.from(remainingIndices).find(
+          (idx) => existingImages[idx] === keptUrl
+        );
+        if (matchIdx === undefined) {
+          return privateJson(
+            {
+              success: false,
+              message: "keptImages contains an unrecognized product image.",
+            },
+            400
+          );
+        }
+        remainingIndices.delete(matchIdx);
+        keptPairs.push({
+          url: existingImages[matchIdx],
+          storagePath: existingStoragePathsRaw[matchIdx],
+        });
+      }
+
+      removedPairs = Array.from(remainingIndices).map((idx) => ({
+        url: existingImages[idx],
+        storagePath: existingStoragePathsRaw[idx],
+      }));
+    } else if (files.length > 0) {
+      removedPairs = existingImages.map((url, idx) => ({
+        url,
+        storagePath: existingStoragePathsRaw[idx],
+      }));
+    } else {
+      keptPairs = existingImages.map((url, idx) => ({
+        url,
+        storagePath: existingStoragePathsRaw[idx],
+      }));
     }
 
-    // 9. Validate optional new images.
-    const imageValidationError = validateImages(files);
+    // 9. Validate optional new images and combined count (1..3).
+    const { error: imageValidationError, files: newImageFiles } =
+      validateProductImageFiles(files, {
+        min: 0,
+        max: PRODUCT_IMAGE_MAX_COUNT - keptPairs.length,
+      });
 
     if (imageValidationError) {
       return privateJson(
@@ -720,23 +680,36 @@ export async function PATCH(
       );
     }
 
-    // 10. Upload new images if provided.
-    let imageUrls = existingImages;
-
-    if (files.length > 0) {
-      uploadedImages = [];
-
-      for (const file of files) {
-        if (file instanceof File) {
-          const uploaded = await uploadToImgBB(file);
-          uploadedImages.push(uploaded);
-        }
-      }
-
-      imageUrls = uploadedImages.map(
-        (image) => image.url
+    const totalImageCount = keptPairs.length + newImageFiles.length;
+    if (
+      totalImageCount < PRODUCT_IMAGE_MIN_COUNT ||
+      totalImageCount > PRODUCT_IMAGE_MAX_COUNT
+    ) {
+      return privateJson(
+        {
+          success: false,
+          message: "Product must have between 1 and 3 images.",
+        },
+        400
       );
     }
+
+    // 10. Upload new images to Firebase Cloud Storage if provided.
+    if (newImageFiles.length > 0) {
+      uploadedImages = await uploadProductImagesToStorage(newImageFiles, id);
+    }
+
+    const imageUrls = [
+      ...keptPairs.map((item) => item.url),
+      ...uploadedImages.map((image) => image.url),
+    ];
+
+    const finalStoragePaths = [
+      ...keptPairs
+        .map((item) => item.storagePath)
+        .filter((p): p is string => Boolean(p)),
+      ...uploadedImages.map((image) => image.storagePath),
+    ];
 
     // 11. Prepare update data.
     const updateData: Record<string, unknown> = {
@@ -749,14 +722,15 @@ export async function PATCH(
       sleeveVariant: validatedSleeveVariant,
       images: imageUrls,
       imageUrl: imageUrls[0],
+      imageStoragePaths: finalStoragePaths,
       updatedAt: FieldValue.serverTimestamp(),
     };
 
-    // Store ImgBB delete URLs for future replacements.
-    if (files.length > 0) {
-      updateData.imageDeleteUrls = uploadedImages
-        .map((image) => image.deleteUrl)
-        .filter((url): url is string => Boolean(url));
+    if (
+      removedPairs.length > 0 &&
+      "imageDeleteUrls" in existingProduct
+    ) {
+      updateData.imageDeleteUrls = FieldValue.delete();
     }
 
     // 12. Update Firestore.
@@ -765,26 +739,16 @@ export async function PATCH(
     firestoreUpdated = true;
 
     // 13. Immediately invalidate relevant server caches.
-    //
-    // Next GET request will fetch fresh product data.
     invalidateProductCaches(id);
 
-    // 14. Delete previous ImgBB images after successful update.
-    if (files.length > 0) {
-      const oldDeleteUrls: string[] =
-        Array.isArray(existingProduct.imageDeleteUrls)
-          ? existingProduct.imageDeleteUrls
-          : [];
-
-      await Promise.allSettled(
-        oldDeleteUrls.map(async (url) => {
-          await fetch(url, {
-            method: "GET",
-            signal: AbortSignal.timeout(15000),
-            cache: "no-store",
-          });
-        })
-      );
+    // 14. Delete removed/replaced images from Firebase Cloud Storage after successful update.
+    if (removedPairs.length > 0) {
+      await deleteProductImagesFromStorage({
+        storagePaths: removedPairs
+          .map((item) => item.storagePath)
+          .filter((p): p is string => Boolean(p)),
+        imageUrls: removedPairs.map((item) => item.url),
+      });
     }
 
     // 15. Fetch updated product.
@@ -819,7 +783,9 @@ export async function PATCH(
       !firestoreUpdated &&
       uploadedImages.length > 0
     ) {
-      await deleteImgBBImages(uploadedImages);
+      await deleteStoragePaths(
+        uploadedImages.map((image) => image.storagePath)
+      );
     }
 
     return privateJson(

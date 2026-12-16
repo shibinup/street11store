@@ -1,7 +1,15 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
-
+import {
+  deleteStoragePaths,
+  PRODUCT_IMAGE_MAX_COUNT,
+  PRODUCT_IMAGE_MIN_COUNT,
+  uploadProductImagesToStorage,
+  validateProductImageFiles,
+  type UploadedProductImage,
+} from "@/app/lib/productStorageServer";
 import { FieldValue } from "firebase-admin/firestore";
 import {
   isValidCustomizationForSection,
@@ -9,273 +17,65 @@ import {
   type ProductSection,
 } from "@/app/types/shop";
 
-const MAX_IMAGES = 3;
-
-const MIN_IMAGES = 1;
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
-
 const MAX_NAME_LENGTH = 100;
-
 const MAX_DESCRIPTION_LENGTH = 2000;
-
-const ALLOWED_TYPES = [
-
-  "image/jpeg",
-
-  "image/png",
-
-  "image/webp",
-
-];
-
 const ALLOWED_SECTIONS = ["normal", "kids", "imported"] as const;
-
 const ALLOWED_SLEEVE_VARIANTS = [
   "full-sleeve",
   "half-sleeve",
   "five-sleeve",
 ] as const;
 
-type SleeveVariant =
-  (typeof ALLOWED_SLEEVE_VARIANTS)[number];
+type SleeveVariant = (typeof ALLOWED_SLEEVE_VARIANTS)[number];
 
-interface UploadedImage {
-
-  url: string;
-
-  deleteUrl: string | null;
-
-  name: string;
-
-}
-
-interface ImgBBResponse {
-
-  success: boolean;
-
-  data?: {
-
-    url: string;
-
-    delete_url?: string;
-
-  };
-
-  error?: {
-
-    message?: string;
-
-  };
-
-}
+const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
+const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
+const HOME_PRODUCT_CACHE = "homeproducts";
 
 /**
-
- * Upload image to ImgBB
-
- */
-
-async function uploadToImgBB(
-
-  file: File
-
-): Promise<UploadedImage> {
-
-  const apiKey = process.env.IMGBB_API_KEY;
-
-  if (!apiKey) {
-
-    throw new Error("ImgBB API key is not configured.");
-
-  }
-
-  const buffer = Buffer.from(await file.arrayBuffer());
-
-  const formData = new FormData();
-
-  formData.append("image", buffer.toString("base64"));
-
-  formData.append(
-
-    "name",
-
-    file.name.replace(/\.[^/.]+$/, "")
-
-  );
-
-  const response = await fetch(
-
-    `https://api.imgbb.com/1/upload?key=${apiKey}`,
-
-    {
-
-      method: "POST",
-
-      body: formData,
-
-      signal: AbortSignal.timeout(30000),
-
-    }
-
-  );
-
-  const result = (await response.json()) as ImgBBResponse;
-
-  if (
-
-    !response.ok ||
-
-    !result.success ||
-
-    !result.data?.url
-
-  ) {
-
-    throw new Error(
-
-      result.error?.message || "Failed to upload image to ImgBB."
-
-    );
-
-  }
-
-  return {
-
-    url: result.data.url,
-
-    deleteUrl: result.data.delete_url || null,
-
-    name: file.name,
-
-  };
-
-}
-
-/**
-
- * Delete uploaded ImgBB images if Firestore saving fails.
-
- */
-
-async function deleteImgBBImages(
-
-  images: UploadedImage[]
-
-): Promise<void> {
-
-  await Promise.allSettled(
-
-    images.map(async (image) => {
-
-      if (!image.deleteUrl) return;
-
-      const response = await fetch(image.deleteUrl, {
-
-        method: "GET",
-
-        signal: AbortSignal.timeout(15000),
-
-      });
-
-      if (!response.ok) {
-
-        throw new Error(
-
-          `Failed to delete ImgBB image: ${image.name}`
-
-        );
-
-      }
-
-    })
-
-  );
-
-}
-
-/**
-
  * POST: Add new product
-
  */
-
 export async function POST(request: NextRequest) {
-
-  let uploadedImages: UploadedImage[] = [];
+  let uploadedImages: UploadedProductImage[] = [];
 
   try {
-
-    // ----------------------------------
-
     // 1. Verify Firebase authentication
-
-    // ----------------------------------
-
-    const authorization =
-
-      request.headers.get("Authorization");
+    const authorization = request.headers.get("Authorization");
 
     if (!authorization?.startsWith("Bearer ")) {
-
       return NextResponse.json(
-
         {
-
           success: false,
-
           message: "Unauthorized. Please login.",
-
         },
-
         { status: 401 }
-
       );
-
     }
 
     const token = authorization.slice(7).trim();
 
     if (!token) {
-
       return NextResponse.json(
-
         {
-
           success: false,
-
           message: "Authentication token is missing.",
-
         },
-
         { status: 401 }
-
       );
-
     }
 
     let decodedToken;
 
     try {
-
-      decodedToken = await adminAuth.verifyIdToken(token);
-
+      decodedToken = await adminAuth.verifyIdToken(token, true);
     } catch {
-
       return NextResponse.json(
-
         {
-
           success: false,
-
           message: "Invalid or expired authentication token.",
-
         },
-
         { status: 401 }
-
       );
-
     }
 
     // ----------------------------------
@@ -541,249 +341,90 @@ export async function POST(request: NextRequest) {
 
     }
 
-    // ----------------------------------
+    // 7. Validate images
+    const { error: imageValidationError, files: imageFiles } =
+      validateProductImageFiles(files, {
+        min: PRODUCT_IMAGE_MIN_COUNT,
+        max: PRODUCT_IMAGE_MAX_COUNT,
+      });
 
-    // 7. Validate image count
-
-    // ----------------------------------
-
-    if (
-
-      files.length < MIN_IMAGES ||
-
-      files.length > MAX_IMAGES
-
-    ) {
-
+    if (imageValidationError) {
       return NextResponse.json(
-
         {
-
           success: false,
-
-          message: "Upload minimum 1 and maximum 3 images.",
-
+          message: imageValidationError,
         },
-
         { status: 400 }
-
       );
-
     }
 
-    const imageFiles: File[] = [];
+    // 8. Pre-generate Firestore doc ID and upload images to Firebase Cloud Storage
+    const productRef = adminDb.collection("products").doc();
 
-    for (const file of files) {
-
-      if (!(file instanceof File)) {
-
-        return NextResponse.json(
-
-          {
-
-            success: false,
-
-            message: "Invalid image file.",
-
-          },
-
-          { status: 400 }
-
-        );
-
-      }
-
-      // Check image format
-
-      if (!ALLOWED_TYPES.includes(file.type)) {
-
-        return NextResponse.json(
-
-          {
-
-            success: false,
-
-            message: "Only JPG, PNG and WEBP images are allowed.",
-
-          },
-
-          { status: 400 }
-
-        );
-
-      }
-
-      // Check file size
-
-      if (
-
-        file.size === 0 ||
-
-        file.size > MAX_FILE_SIZE
-
-      ) {
-
-        return NextResponse.json(
-
-          {
-
-            success: false,
-
-            message: "Each image must be smaller than 5MB.",
-
-          },
-
-          { status: 400 }
-
-        );
-
-      }
-
-      imageFiles.push(file);
-
-    }
-
-    // ----------------------------------
-
-    // 8. Upload images to ImgBB
-
-    // ----------------------------------
-
-    uploadedImages = await Promise.all(
-
-      imageFiles.map((file) => uploadToImgBB(file))
-
+    uploadedImages = await uploadProductImagesToStorage(
+      imageFiles,
+      productRef.id
     );
 
-    const imageUrls = uploadedImages.map(
-
-      (image) => image.url
-
-    );
-
-    // ----------------------------------
+    const imageUrls = uploadedImages.map((image) => image.url);
+    const imageStoragePaths = uploadedImages.map((image) => image.storagePath);
 
     // 9. Create Firestore product
-
-    // ----------------------------------
-
     const productData = {
-
       name: trimmedName,
-
       price,
-
       currency: "INR",
-
       description: trimmedDescription,
-
       section: validatedSection,
-
       customizationMethod: validatedCustomizationMethod,
-
       sleeveVariant: validatedSleeveVariant,
-
       images: imageUrls,
-
       imageUrl: imageUrls[0],
-
+      imageStoragePaths,
       createdAt: FieldValue.serverTimestamp(),
-
       updatedAt: FieldValue.serverTimestamp(),
-
     };
 
-    const productRef = await adminDb
-
-      .collection("products")
-
-      .add(productData);
-
-   
-
-    // ----------------------------------
-
+    await productRef.set(productData);
+ 
     // 10. Return success response
-
-    // ----------------------------------
-
     return NextResponse.json(
-
       {
-
         success: true,
-
         message: "Product added successfully.",
-
         product: {
-
           id: productRef.id,
-
           name: trimmedName,
-
           price,
-
           currency: "INR",
-
           description: trimmedDescription,
-
           section: validatedSection,
-
           customizationMethod: validatedCustomizationMethod,
           sleeveVariant: validatedSleeveVariant,
-
           images: imageUrls,
-
           imageUrl: imageUrls[0],
-
           createdBy: decodedToken.uid,
-
         },
-
       },
-
       { status: 201 }
-
     );
-
   } catch (error) {
-
     console.error("ADD_PRODUCT_ERROR:", error);
 
-    // ----------------------------------
-
-    // 11. Cleanup uploaded images
-
-    // if Firestore operation failed
-
-    // ----------------------------------
-
+    // 11. Cleanup uploaded Firebase Storage images if Firestore operation failed
     if (uploadedImages.length > 0) {
-
-      await deleteImgBBImages(uploadedImages);
-
+      await deleteStoragePaths(
+        uploadedImages.map((image) => image.storagePath)
+      );
     }
 
     return NextResponse.json(
-
       {
-
         success: false,
-
         message:
-
-          error instanceof Error
-
-            ? error.message
-
-            : "Internal server error.",
-
+          error instanceof Error ? error.message : "Internal server error.",
       },
-
       { status: 500 }
-
     );
-
   }
-
 }
