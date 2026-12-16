@@ -330,7 +330,8 @@ export default function UserHomePage() {
   const [canScrollRight, setCanScrollRight] = useState(true);
 
   // FAQ (first item open by default; set to null to start all closed)
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
 
   /**
    * -----------------------------------------------------------------------
