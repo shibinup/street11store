@@ -84,7 +84,7 @@ const SLEEVE_CATEGORIES: SleeveCategory[] = [
 const COLLECTION_SECTIONS: SleeveCategory[] = [
   {
     id: "kids-section",
-    title: "Kids Section",
+    title: "Kids",
     image: "/kidsection.JPG",
     href: "/shop?section=kids",
   },
@@ -93,6 +93,42 @@ const COLLECTION_SECTIONS: SleeveCategory[] = [
     title: "Imported Kits",
     image: "/importedkits.JPG",
     href: "/shop?section=imported",
+  },
+];
+
+/**
+ * -------------------------------------------------------------------------
+ * FAQ
+ * `answer` is a short paragraph; `points` renders as a bullet list.
+ * -------------------------------------------------------------------------
+ */
+
+interface FaqItem {
+  question: string;
+  answer: string;
+  points?: string[];
+}
+
+const FAQS: FaqItem[] = [
+  {
+    question: "What is your return policy?",
+    answer: "We offer a 2-day return policy from the date of delivery.",
+    points: [
+      "Sale or offer products are not eligible for return or refund.",
+      "Returns are accepted only for damaged or defective products.",
+      "Size exchanges are not available.",
+      "A 360-degree unboxing video is mandatory to request a return.",
+      "Items must be unused, with original tags and packaging, and proof of purchase.",
+    ],
+  },
+  {
+    question: "How long does shipping take?",
+    answer: "Standard shipping usually takes 5–7 days.",
+  },
+  {
+    question: "How can I choose the right size?",
+    answer:
+      "Each product page includes a size guide. If you're between sizes or unsure, feel free to contact our support team — we're happy to help!",
   },
 ];
 
@@ -292,6 +328,9 @@ export default function UserHomePage() {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+
+  // FAQ (first item open by default; set to null to start all closed)
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   /**
    * -----------------------------------------------------------------------
@@ -798,6 +837,96 @@ export default function UserHomePage() {
               <ArrowIcon className="w-6 h-6 shrink-0" />
             </Link>
           </div>
+        </div>
+      </section>
+
+      {/* =========================================================
+          FAQ
+      ========================================================= */}
+
+      <section
+        id="faq"
+        aria-labelledby="faq-heading"
+        className="w-full pb-12 sm:pb-16 lg:pb-20 px-4 sm:px-6 lg:px-8 max-w-3xl mx-auto"
+      >
+        <div className="mb-8 sm:mb-10 pb-5 sm:pb-6 border-b border-black/15">
+          <h2
+            id="faq-heading"
+            className={`${bebas.className} text-4xl sm:text-6xl uppercase tracking-wide text-black leading-none`}
+          >
+            FAQ
+          </h2>
+        </div>
+
+        <div className="space-y-3">
+          {FAQS.map((faq, i) => {
+            const isOpen = openFaq === i;
+
+            return (
+              <div
+                key={faq.question}
+                className={`rounded-2xl bg-white border transition-colors ${
+                  isOpen ? "border-black" : "border-black/15 hover:border-black/40"
+                }`}
+              >
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : i)}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-panel-${i}`}
+                    id={`faq-trigger-${i}`}
+                    className="w-full flex items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-black rounded-2xl"
+                  >
+                    <span className="text-sm sm:text-base font-bold text-black">
+                      {faq.question}
+                    </span>
+                    <svg
+                      className={`w-5 h-5 shrink-0 text-black transition-transform duration-300 ${
+                        isOpen ? "rotate-180" : ""
+                      }`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M19.5 8.25l-7.5 7.5-7.5-7.5"
+                      />
+                    </svg>
+                  </button>
+                </h3>
+
+                <div
+                  id={`faq-panel-${i}`}
+                  role="region"
+                  aria-labelledby={`faq-trigger-${i}`}
+                  className={`grid transition-all duration-300 ease-out ${
+                    isOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-5 sm:px-6 pb-5 text-sm text-black/70 leading-relaxed">
+                      <p>{faq.answer}</p>
+
+                      {faq.points && (
+                        <ul className="mt-3 space-y-2 list-disc pl-5 marker:text-black/40">
+                          {faq.points.map((point) => (
+                            <li key={point}>{point}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>

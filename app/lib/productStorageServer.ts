@@ -130,12 +130,11 @@ export async function uploadProductImageToStorage(
       },
     },
   });
-   console.log("shibuuuu Image uploaded successfully and now going to call get download ");
+   
   const url =
     `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/` +
     `${encodeURIComponent(storagePath)}?alt=media&token=${downloadToken}`;
 
- console.log("shibuuuuu Download URL generated successfully");
   return {
     url,
     storagePath,
