@@ -446,9 +446,7 @@ export default function CartPageClient() {
                                     {product.sleeveVariant.replace("-", " ")}
                                   </span>
                                 )}
-                                <span className="px-2 py-0.5 rounded bg-[#F7F5F0] border border-black/10 font-mono text-[10px] uppercase tracking-wider text-black/70">
-                                  {product.category}
-                                </span>
+                              
                               </div>
 
                               <Link

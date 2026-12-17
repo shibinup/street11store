@@ -87,6 +87,9 @@ export default function ProductDetailClient({
     : availableSizes[0];
   const [quantity, setQuantity] = useState<number>(MIN_QTY);
   const [showSizeChart, setShowSizeChart] = useState(false);
+  // Kids section does not need a size chart
+  const canShowSizeChart = !isKidsSection;
+  const isSizeChartOpen = showSizeChart && canShowSizeChart;
   const [cartFeedback, setCartFeedback] = useState<"idle" | "adding" | "added" | "error">("idle");
 
   const currentImage =
@@ -158,7 +161,7 @@ export default function ProductDetailClient({
 
   // Size chart modal: close on Escape + lock body scroll while open
   useEffect(() => {
-    if (!showSizeChart) return;
+    if (!isSizeChartOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setShowSizeChart(false);
     };
@@ -169,7 +172,7 @@ export default function ProductDetailClient({
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [showSizeChart]);
+  }, [isSizeChartOpen]);
 
   const totalPrice = product.price * quantity;
 
@@ -309,17 +312,6 @@ export default function ProductDetailClient({
                   </dd>
                 </div>
 
-                {product.category && (
-                  <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
-                    <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
-                      Category
-                    </dt>
-                    <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                      {product.category}
-                    </dd>
-                  </div>
-                )}
-
                 <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
                   <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
                     Customization Method
@@ -351,13 +343,15 @@ export default function ProductDetailClient({
                     ({selectedSize})
                   </span>
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowSizeChart(true)}
-                  className="text-xs font-mono uppercase tracking-wider underline underline-offset-4 text-black/70 hover:text-black transition-colors cursor-pointer"
-                >
-                  View Size Chart
-                </button>
+                {canShowSizeChart && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSizeChart(true)}
+                    className="text-xs font-mono uppercase tracking-wider underline underline-offset-4 text-black/70 hover:text-black transition-colors cursor-pointer"
+                  >
+                    View Size Chart
+                  </button>
+                )}
               </div>
 
               <div
@@ -491,7 +485,7 @@ export default function ProductDetailClient({
       </div>
 
       {/* SIZE CHART MODAL */}
-      {showSizeChart && (
+      {isSizeChartOpen && (
         <div
           role="dialog"
           aria-modal="true"

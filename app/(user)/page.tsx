@@ -675,9 +675,6 @@ export default function UserHomePage() {
 
                   {/* PRODUCT DETAILS */}
                   <div className="pt-3 px-0.5">
-                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-black/50 mb-1 line-clamp-1">
-                      {product.category || "Football Kit"}
-                    </p>
 
                     <h3
                       className={`${bebas.className} text-lg sm:text-xl leading-tight tracking-wide text-black uppercase line-clamp-1`}

@@ -396,9 +396,7 @@ export default function ShopCollectionClient({
             </button>
 
             <div className="flex items-center gap-2">
-              <span className="font-bebas text-2xl sm:text-3xl uppercase tracking-wide text-black">
-                {isLoading ? "Loading Kits..." : `${totalLoaded} Products`}
-              </span>
+            
               {isFetching && !isLoading && (
                 <span className="text-[11px] font-mono uppercase px-2.5 py-0.5 rounded-full bg-[#EFECE4] border border-black/15 text-black/75">
                   Syncing
@@ -575,7 +573,6 @@ export default function ShopCollectionClient({
                             selected ? "text-[#FAF9F6]/75" : "text-black/60"
                           }`}
                         >
-                          {opt.hint}
                         </div>
                       </button>
                     );
@@ -725,16 +722,13 @@ export default function ShopCollectionClient({
           ========================================================= */}
           <div className="flex-1 w-full">
             {isLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 lg:gap-x-5">
                 {Array.from({ length: 8 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl sm:rounded-2xl bg-white border border-black/10 p-2.5 sm:p-3.5 space-y-2.5 animate-pulse"
-                  >
-                    <div className="aspect-[4/5] rounded-lg sm:rounded-xl bg-[#EFECE4]" />
-                    <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
-                    <div className="h-3 bg-[#EFECE4] rounded w-1/2" />
-                    <div className="h-8 bg-[#EFECE4] rounded-lg" />
+                  <div key={idx} className="animate-pulse">
+                    <div className="aspect-[4/5] rounded-xl bg-[#EFECE4]" />
+                    <div className="mt-3 h-2.5 bg-[#EFECE4] rounded w-1/3" />
+                    <div className="mt-2 h-4 bg-[#EFECE4] rounded w-3/4" />
+                    <div className="mt-2 h-3.5 bg-[#EFECE4] rounded w-1/2" />
                   </div>
                 ))}
               </div>
@@ -777,73 +771,69 @@ export default function ShopCollectionClient({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-4 sm:gap-y-8 lg:gap-x-5">
                   {products.map((product) => {
                     const displayImg =
                       product.imageUrl || product.images[0] || FALLBACK_IMG;
+                    const originalPrice = Math.round(product.price * 1.3);
 
                     return (
                       <Link
                         key={product.id}
                         href={`/shop/${encodeURIComponent(product.id)}`}
                         prefetch={true}
-                        className="rounded-xl sm:rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-2.5 sm:p-3.5 flex flex-col justify-between group shadow-xs hover:shadow-editorial focus-visible:outline-2 focus-visible:outline-black"
+                        aria-label={`${product.name} - view details`}
+                        className="group flex flex-col rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
                       >
-                        <div>
-                          {/* PRODUCT IMAGE */}
-                          <div className="relative aspect-[4/5] rounded-lg sm:rounded-xl overflow-hidden bg-[#EFECE4] mb-2 sm:mb-3 border border-black/10 group-hover:border-black/30 transition-colors">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={displayImg}
-                              alt={product.name}
-                              loading="lazy"
-                              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                              onError={(e) => {
-                                e.currentTarget.src = FALLBACK_IMG;
-                              }}
-                            />
+                        {/* PRODUCT IMAGE */}
+                        <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#EFECE4]">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={displayImg}
+                            alt={product.name}
+                            loading="lazy"
+                            className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                            onError={(e) => {
+                              e.currentTarget.src = FALLBACK_IMG;
+                            }}
+                          />
 
-                            {/* COMPACT BADGES */}
-                            <div className="absolute top-2 left-2 flex flex-wrap gap-1 z-10">
-                              <span className="px-1.5 sm:px-2 py-0.5 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[8px] sm:text-[10px] font-bold uppercase tracking-wider">
-                                {formatCustomizationMethod(
-                                  product.customizationMethod
-                                )}
-                              </span>
-                              {product.sleeveVariant && (
-                                <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#FAF9F6]/95 border border-black/20 text-black font-mono text-[9px] uppercase tracking-wider">
-                                  {product.sleeveVariant.replace("-", " ")}
-                                </span>
+                          {/* TAGS */}
+                          <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 flex flex-wrap gap-1 z-10">
+                            <span className="px-2 py-0.5 sm:py-1 rounded-full bg-white/90 backdrop-blur-sm text-black text-[8px] sm:text-[9px] font-semibold uppercase tracking-[0.12em]">
+                              {formatCustomizationMethod(
+                                product.customizationMethod
                               )}
-                            </div>
+                            </span>
+                            {product.sleeveVariant && (
+                              <span className="hidden sm:inline-block px-2 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[9px] font-semibold uppercase tracking-[0.12em]">
+                                {product.sleeveVariant.replace("-", " ")}
+                              </span>
+                            )}
                           </div>
 
-                          {/* PRODUCT DETAILS */}
-                          <p className="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-black/55 mb-0.5 truncate">
-                            {product.category || "Football Kits"}
-                          </p>
+                          {/* HOVER CTA */}
+                          <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 pointer-events-none hidden sm:block translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                            <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-black text-[#F7F5F0] text-[11px] font-semibold uppercase tracking-wider">
+                              View Details
+                              <ArrowIcon className="w-3 h-3" />
+                            </span>
+                          </div>
+                        </div>
 
-                          <h3 className="font-bebas text-lg sm:text-xl tracking-wide text-black uppercase line-clamp-1 leading-tight">
+                        {/* PRODUCT DETAILS */}
+                        <div className="pt-3 px-0.5">
+                          
+
+                          <h3 className="font-bebas text-lg sm:text-xl leading-tight tracking-wide text-black uppercase line-clamp-1">
                             {product.name}
                           </h3>
 
-                          <p className="hidden sm:line-clamp-1 text-[11px] text-black/65 mt-0.5 leading-snug">
-                            {product.description}
-                          </p>
-                        </div>
-
-                        {/* PRICE & ACTION */}
-                        <div className="pt-2 sm:pt-3 mt-2 sm:mt-2.5 border-t border-black/10 flex items-center justify-between gap-1.5">
-                          <div className="min-w-0">
-                            <span className="text-sm sm:text-base lg:text-lg font-black text-black font-mono leading-tight">
+                          <div className="mt-1 flex items-baseline gap-2">
+                            <span className="text-sm font-semibold text-black font-mono">
                               ₹{product.price.toLocaleString("en-IN")}
                             </span>
                           </div>
-
-                          <span className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg bg-[#FAF9F6] border border-black text-black group-hover:bg-black group-hover:text-[#FAF9F6] font-bebas text-xs sm:text-sm uppercase tracking-wider transition-all flex items-center gap-1 shrink-0">
-                            <span>View</span>
-                            <ArrowIcon className="w-3 h-3" />
-                          </span>
                         </div>
                       </Link>
                     );
@@ -873,7 +863,7 @@ export default function ShopCollectionClient({
                     </button>
                   ) : (
                     <p className="text-xs font-mono uppercase tracking-widest text-black/60 py-2 px-4 rounded-full bg-[#EFECE4] border border-black/15">
-                      Showing all {totalLoaded} matching vault kits
+                      Showing all matching vault kits
                     </p>
                   )}
                 </div>
