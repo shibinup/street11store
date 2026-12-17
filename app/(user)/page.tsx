@@ -608,16 +608,16 @@ export default function UserHomePage() {
 
         {/* LOADING SKELETON */}
         {loadingProducts ? (
-          <div className="flex gap-5 sm:gap-6 overflow-hidden py-2">
-            {[1, 2, 3, 4].map((n) => (
+          <div className="flex gap-4 sm:gap-5 overflow-hidden py-2">
+            {[1, 2, 3, 4, 5].map((n) => (
               <div
                 key={n}
-                className="w-[272px] sm:w-[310px] lg:w-[320px] shrink-0 rounded-2xl bg-white border border-black/10 p-4 space-y-4 animate-pulse"
+                className="w-[200px] sm:w-[230px] lg:w-[250px] shrink-0 animate-pulse"
               >
                 <div className="aspect-[4/5] bg-[#EFECE4] rounded-xl" />
-                <div className="h-4 bg-[#EFECE4] rounded w-3/4" />
-                <div className="h-4 bg-[#EFECE4] rounded w-1/2" />
-                <div className="h-10 bg-[#EFECE4] rounded-lg" />
+                <div className="mt-3 h-2.5 bg-[#EFECE4] rounded w-1/3" />
+                <div className="mt-2 h-4 bg-[#EFECE4] rounded w-3/4" />
+                <div className="mt-2 h-3.5 bg-[#EFECE4] rounded w-1/2" />
               </div>
             ))}
           </div>
@@ -626,7 +626,7 @@ export default function UserHomePage() {
           <div
             ref={scrollContainerRef}
             onScroll={handleScroll}
-            className="flex gap-5 sm:gap-6 overflow-x-auto no-scrollbar scroll-smooth py-2 snap-x snap-mandatory"
+            className="flex gap-4 sm:gap-5 overflow-x-auto no-scrollbar scroll-smooth py-2 snap-x snap-mandatory"
           >
             {products.map((product, index) => {
               const displayImg =
@@ -634,100 +634,65 @@ export default function UserHomePage() {
                 (product.images && product.images[0]) ||
                 FALLBACK_IMG;
               const productHref = `/shop/${encodeURIComponent(product.id)}`;
+              const originalPrice = Math.round(product.price * 1.3);
 
               return (
                 <Link
                   key={product.id || index}
                   href={productHref}
                   prefetch={true}
-                  className="w-[272px] sm:w-[310px] lg:w-[320px] shrink-0 snap-start rounded-2xl bg-white border border-black/10 hover:border-black transition-all duration-300 p-4 flex flex-col justify-between group shadow-sm hover:shadow-editorial transform hover:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-black"
+                  aria-label={`${product.name} - view details`}
+                  className="group w-[200px] sm:w-[230px] lg:w-[250px] shrink-0 snap-start flex flex-col rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
                 >
-                  <div>
-                    {/* PRODUCT IMAGE */}
-                    <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#EFECE4] mb-4 border border-black/10 group-hover:border-black/30 transition-colors">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={displayImg}
-                        alt={product.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                        onError={(e) => {
-                          e.currentTarget.src = FALLBACK_IMG;
-                        }}
-                      />
+                  {/* PRODUCT IMAGE */}
+                  <div className="relative aspect-[4/5] rounded-xl overflow-hidden bg-[#EFECE4]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={displayImg}
+                      alt={product.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+                      onError={(e) => {
+                        e.currentTarget.src = FALLBACK_IMG;
+                      }}
+                    />
 
-                      <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                        <span className="px-2.5 py-1 rounded bg-[#FAF9F6]/95 backdrop-blur-md border border-black/20 text-black font-mono text-[10px] font-bold uppercase tracking-wider">
-                          #{index + 1} LATEST
-                        </span>
+                    {/* CUSTOMIZATION TAG */}
+                    {product.customizationMethod && (
+                      <span className="absolute top-2.5 left-2.5 z-10 px-2 py-1 rounded-full bg-white/90 backdrop-blur-sm text-black text-[9px] font-semibold uppercase tracking-[0.12em]">
+                        {formatCustomizationMethod(product.customizationMethod)}
+                      </span>
+                    )}
 
-                        {product.customizationMethod && (
-                          <span className="px-2.5 py-0.5 rounded bg-white/95 border border-black text-black font-extrabold text-[10px] uppercase tracking-wider">
-                            {formatCustomizationMethod(
-                              product.customizationMethod
-                            )}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* VIEW DETAILS HOVER OVERLAY */}
-                      <div className="absolute inset-0 bg-[#FAF9F6]/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                        <span className="px-4 py-2 rounded-lg bg-[#FAF9F6] border-2 border-black text-black font-black uppercase text-xs flex items-center gap-2 shadow-md">
-                          <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                            />
-                          </svg>
-                          View Details
-                        </span>
-                      </div>
+                    {/* HOVER CTA */}
+                    <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 pointer-events-none translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
+                      <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-black text-[#F7F5F0] text-[11px] font-semibold uppercase tracking-wider">
+                        View Details
+                        <ArrowIcon className="w-3 h-3" />
+                      </span>
                     </div>
+                  </div>
 
-                    {/* PRODUCT DETAILS */}
-                    <p className="text-[11px] font-mono uppercase tracking-widest text-black/60 mb-1">
+                  {/* PRODUCT DETAILS */}
+                  <div className="pt-3 px-0.5">
+                    <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-black/50 mb-1 line-clamp-1">
                       {product.category || "Football Kit"}
                     </p>
 
                     <h3
-                      className={`${bebas.className} text-xl tracking-wide text-black uppercase line-clamp-1`}
+                      className={`${bebas.className} text-lg sm:text-xl leading-tight tracking-wide text-black uppercase line-clamp-1`}
                     >
                       {product.name}
                     </h3>
 
-                    <p className="text-xs text-black/70 line-clamp-2 mt-1 leading-relaxed">
-                      {product.description}
-                    </p>
-                  </div>
-
-                  {/* PRICE AND BUY */}
-                  <div className="pt-4 mt-4 border-t border-black/10 flex items-center justify-between gap-3">
-                    <div className="flex items-baseline flex-wrap gap-x-2">
-                      <span className="text-xs text-black/45 line-through font-mono">
-                        ₹{Math.round(product.price * 1.3).toLocaleString("en-IN")}
-                      </span>
-
-                      <span className="text-xl font-black text-black font-mono">
+                    <div className="mt-1 flex items-baseline gap-2">
+                      <span className="text-sm font-semibold text-black font-mono">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
+                      <span className="text-[11px] text-black/40 line-through font-mono">
+                        ₹{originalPrice.toLocaleString("en-IN")}
+                      </span>
                     </div>
-
-                    <span className="shrink-0 px-3.5 py-2 rounded-lg bg-[#FAF9F6] border border-black text-black group-hover:bg-black group-hover:text-[#FAF9F6] font-extrabold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5">
-                      <span>Buy Now</span>
-                      <ArrowIcon className="w-3.5 h-3.5" />
-                    </span>
                   </div>
                 </Link>
               );
