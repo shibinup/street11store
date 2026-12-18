@@ -387,13 +387,13 @@ export default function CartPageClient() {
                       {/* PRODUCT IMAGE */}
                       <Link
                         href={productHref}
-                        className="relative w-20 sm:w-24 aspect-[4/5] rounded-lg overflow-hidden bg-[#EFECE4] shrink-0 group"
+                        className="relative w-28 sm:w-40 aspect-[4/5] rounded-lg overflow-hidden bg-[#EFECE4] shrink-0"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={imgSrc}
                           alt={product.name}
-                          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover object-center"
                           onError={(e) => {
                             e.currentTarget.src = FALLBACK_IMG;
                           }}
