@@ -3,10 +3,19 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Assistant } from "next/font/google";
+
+const assistant = Assistant({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 
 export default function UserFooter() {
   return (
-    <footer className="border-t border-black/15 bg-[#EFECE4] text-black pt-14 sm:pt-16 pb-10 sm:pb-12 mt-auto">
+    <footer
+      className={`${assistant.className} border-t border-black/15 bg-[#EFECE4] text-black pt-14 sm:pt-16 pb-10 sm:pb-12 mt-auto`}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10 mb-12">
           {/* BRAND */}
@@ -19,22 +28,22 @@ export default function UserFooter() {
                 height={48}
                 className="h-9 sm:h-10 w-auto object-contain shrink-0"
               />
-              <span className="font-bebas text-2xl uppercase tracking-wide text-black">
+              <span className="text-2xl font-extrabold uppercase tracking-wide text-black">
                 STREET 11 STORE
               </span>
             </Link>
 
-            <p className="text-xs text-black/75 leading-relaxed font-sans">
+            <p className="text-sm text-black/75 leading-relaxed">
               The premier football vault for bespoke matchday kits, player
               celebration drops, custom sublimation and archival embroidery.
             </p>
 
-            <p className="text-[11px] text-black/65 leading-relaxed font-mono">
+            <p className="text-xs text-black/65 leading-relaxed">
               Street11 Store, KTMNA, Kavungal, Up Hill PO, Malappuram (MPM),
               Kerala - 676505, India
             </p>
 
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-black text-[10px] font-mono uppercase tracking-widest">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-black/15 text-black text-[11px] font-semibold uppercase tracking-widest">
               <span className="w-1.5 h-1.5 rounded-full bg-black animate-pulse" />
               Pan-India Express Dispatch
             </div>
@@ -42,10 +51,10 @@ export default function UserFooter() {
 
           {/* SHOP & QUICK LINKS */}
           <div>
-            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
+            <h5 className="text-xl font-bold uppercase tracking-wider text-black mb-4">
               Store &amp; Orders
             </h5>
-            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
+            <ul className="space-y-2.5 text-sm text-black/75 font-medium">
               <li>
                 <Link
                   href="/"
@@ -96,10 +105,10 @@ export default function UserFooter() {
 
           {/* POLICIES */}
           <div>
-            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
+            <h5 className="text-xl font-bold uppercase tracking-wider text-black mb-4">
               Policies
             </h5>
-            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
+            <ul className="space-y-2.5 text-sm text-black/75 font-medium">
               <li>
                 <Link
                   href="/tracking"
@@ -141,10 +150,10 @@ export default function UserFooter() {
 
           {/* CUSTOMER SUPPORT */}
           <div>
-            <h5 className="font-bebas text-lg uppercase tracking-wider text-black mb-4">
+            <h5 className="text-xl font-bold uppercase tracking-wider text-black mb-4">
               Customer Support
             </h5>
-            <ul className="space-y-2.5 text-xs text-black/75 font-medium font-sans">
+            <ul className="space-y-2.5 text-sm text-black/75 font-medium">
               <li>
                 <a
                   href="mailto:street11storemlp@gmail.com"
@@ -156,7 +165,7 @@ export default function UserFooter() {
               <li>
                 <a
                   href="tel:+919746642994"
-                  className="hover:text-black hover:underline transition-colors font-mono text-[11px] block"
+                  className="hover:text-black hover:underline transition-colors text-xs block"
                 >
                   Phone: +91 9746642994
                 </a>
@@ -166,12 +175,12 @@ export default function UserFooter() {
                   href="https://wa.me/919746642994"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-black font-bold hover:underline font-mono text-[11px] block"
+                  className="text-black font-bold hover:underline text-xs block"
                 >
                   WhatsApp: +91 9746642994
                 </a>
               </li>
-              <li className="text-[11px] text-black/65 font-mono pt-1">
+              <li className="text-xs text-black/65 pt-1">
                 Mon – Sat • 10:00 AM – 6:00 PM IST
               </li>
             </ul>
@@ -179,7 +188,7 @@ export default function UserFooter() {
         </div>
 
         {/* BOTTOM COPYRIGHT & LEGAL LINKS */}
-        <div className="pt-8 border-t border-black/15 flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-black/70 font-mono">
+        <div className="pt-8 border-t border-black/15 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-black/70">
           <p className="text-center md:text-left">
             © 2026 STREET 11 STORE. THE FOOTBALL CUSTOM VAULT.
           </p>
