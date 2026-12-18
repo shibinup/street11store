@@ -28,6 +28,12 @@ body {
   font-family: var(--font-bebas), sans-serif;
 }
 
+.font-price {
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+  font-style: italic;
+}
+
 /* Custom Hide Scrollbar */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

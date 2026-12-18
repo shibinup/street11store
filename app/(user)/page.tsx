@@ -683,10 +683,10 @@ export default function UserHomePage() {
                     </h3>
 
                     <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-sm font-semibold text-black font-mono">
+                      <span className="font-price text-sm text-black">
                         ₹{product.price.toLocaleString("en-IN")}
                       </span>
-                      <span className="text-[11px] text-black/40 line-through font-mono">
+                      <span className="font-price text-[11px] text-black/40 line-through">
                         ₹{originalPrice.toLocaleString("en-IN")}
                       </span>
                     </div>

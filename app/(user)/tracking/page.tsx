@@ -200,7 +200,7 @@ export default function TrackingPage() {
                 <p className="text-[10px] font-mono uppercase tracking-widest text-black/55">
                   {rate.tier}
                 </p>
-                <p className="font-bebas text-4xl text-black mt-1 leading-none">
+                <p className="font-price text-3xl text-black mt-1 leading-none">
                   {rate.fee}
                 </p>
                 <p className="text-xs text-black/65 mt-2 font-sans">{rate.note}</p>

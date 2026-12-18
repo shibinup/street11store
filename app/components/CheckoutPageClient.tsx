@@ -932,7 +932,7 @@ export default function CheckoutPageClient() {
                           {item.quantity}× {item.name}
                           {item.size ? ` (${item.size})` : ""}
                         </span>
-                        <span className="font-bebas text-xl text-black shrink-0">
+                        <span className="font-price text-base sm:text-lg text-black shrink-0">
                           ₹{item.lineTotal.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -941,7 +941,7 @@ export default function CheckoutPageClient() {
                   <div className="pt-2.5 border-t border-black/15 space-y-1 text-xs font-mono text-black/75">
                     <div className="flex justify-between">
                       <span>Subtotal</span>
-                      <span>
+                      <span className="font-price">
                         ₹
                         {(confirmedOrder.receipt.subtotal ?? 0).toLocaleString(
                           "en-IN"
@@ -950,7 +950,7 @@ export default function CheckoutPageClient() {
                     </div>
                     <div className="flex justify-between">
                       <span>Shipping</span>
-                      <span>
+                      <span className="font-price">
                         ₹
                         {(
                           confirmedOrder.receipt.shippingFee ?? 0
@@ -959,7 +959,7 @@ export default function CheckoutPageClient() {
                     </div>
                     <div className="flex justify-between pt-1.5 border-t border-black/10 font-bold text-sm text-black">
                       <span>Total Paid</span>
-                      <span>
+                      <span className="font-price">
                         ₹
                         {(
                           confirmedOrder.receipt.totalAmount ?? 0
@@ -1500,12 +1500,14 @@ export default function CheckoutPageClient() {
                               </div>
                             ) : (
                               <span className="font-mono text-xs text-black/70">
-                                Qty: {item.quantity} × ₹
-                                {item.product.price.toLocaleString("en-IN")}
+                                Qty: {item.quantity} ×{" "}
+                                <span className="font-price">
+                                  ₹{item.product.price.toLocaleString("en-IN")}
+                                </span>
                               </span>
                             )}
 
-                            <span className="font-bebas text-2xl text-black leading-none">
+                            <span className="font-price text-lg sm:text-xl text-black leading-none">
                               ₹{lineTotal.toLocaleString("en-IN")}
                             </span>
                           </div>
@@ -1522,7 +1524,7 @@ export default function CheckoutPageClient() {
                       Subtotal ({totalQuantity}{" "}
                       {totalQuantity === 1 ? "item" : "items"})
                     </dt>
-                    <dd className="font-bebas text-2xl tracking-wide text-black">
+                    <dd className="font-price text-xl text-black">
                       ₹{subtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -1531,7 +1533,7 @@ export default function CheckoutPageClient() {
                     <dt className="font-bebas text-xl uppercase tracking-wider text-black/75">
                       Shipping 
                     </dt>
-                    <dd className="font-bebas text-2xl tracking-wide text-black">
+                    <dd className="font-price text-xl text-black">
                       ₹{shippingFee.toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -1539,7 +1541,7 @@ export default function CheckoutPageClient() {
                     <dt className="font-bebas text-2xl uppercase tracking-wider text-black">
                       Total Payable
                     </dt>
-                    <dd className="font-bebas text-4xl tracking-wide text-black leading-none">
+                    <dd className="font-price text-2xl sm:text-3xl text-black leading-none">
                       ₹{grandTotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -1578,7 +1580,14 @@ export default function CheckoutPageClient() {
                             ? "Complete Payment in Razorpay..."
                             : paymentPhase === "verifying"
                               ? "Verifying Payment..."
-                              : `Pay Now • ₹${grandTotal.toLocaleString("en-IN")}`}
+                              : (
+                                  <>
+                                    Pay Now •{" "}
+                                    <span className="font-price text-xl sm:text-2xl">
+                                      ₹{grandTotal.toLocaleString("en-IN")}
+                                    </span>
+                                  </>
+                                )}
                       </span>
                       {paymentPhase === "idle" && (
                         <ArrowIcon className="w-5 h-5" />

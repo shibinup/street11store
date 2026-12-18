@@ -328,8 +328,10 @@ export default function ProductDetailClient({
               {product.name}
             </h1>
 
-            <p className="mt-3 text-2xl font-semibold text-black">
-              ₹{product.price.toLocaleString("en-IN")}
+            <p className="mt-3 text-2xl text-black">
+              <span className="font-price">
+                ₹{product.price.toLocaleString("en-IN")}
+              </span>
               <span className="ml-2 text-xs font-normal text-black/50">
                 {product.currency || "INR"} · incl. taxes
               </span>
@@ -420,7 +422,7 @@ export default function ProductDetailClient({
 
                 <p className="text-sm text-black/60">
                   Total{" "}
-                  <span className="font-semibold text-black">
+                  <span className="font-price text-black">
                     ₹{totalPrice.toLocaleString("en-IN")}
                   </span>
                 </p>

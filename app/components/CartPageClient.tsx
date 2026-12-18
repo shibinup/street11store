@@ -414,11 +414,14 @@ export default function CartPageClient() {
                               {meta}
                             </p>
                             <p className="mt-1 text-xs text-black/60">
-                              ₹{product.price.toLocaleString("en-IN")} each
+                              <span className="font-price">
+                                ₹{product.price.toLocaleString("en-IN")}
+                              </span>{" "}
+                              each
                             </p>
                           </div>
 
-                          <p className="font-bebas text-xl sm:text-2xl tracking-wide text-black leading-none shrink-0">
+                          <p className="font-price text-lg sm:text-xl text-black leading-none shrink-0">
                             ₹{lineTotal.toLocaleString("en-IN")}
                           </p>
                         </div>
@@ -547,7 +550,7 @@ export default function CartPageClient() {
                       Subtotal ({availableItemCount}{" "}
                       {availableItemCount === 1 ? "item" : "items"})
                     </dt>
-                    <dd className="font-medium">
+                    <dd className="font-price">
                       ₹{subtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -559,7 +562,7 @@ export default function CartPageClient() {
 
                   <div className="pt-3 mt-1 flex items-baseline justify-between gap-3">
                     <dt className="text-base font-semibold">Estimated total</dt>
-                    <dd className="font-bebas text-3xl tracking-wide leading-none">
+                    <dd className="font-price text-2xl leading-none">
                       ₹{subtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>

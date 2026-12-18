@@ -830,7 +830,7 @@ export default function ShopCollectionClient({
                           </h3>
 
                           <div className="mt-1 flex items-baseline gap-2">
-                            <span className="text-sm font-semibold text-black font-mono">
+                            <span className="font-price text-sm text-black">
                               ₹{product.price.toLocaleString("en-IN")}
                             </span>
                           </div>
