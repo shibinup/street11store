@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/app/components/CartProvider";
@@ -36,15 +42,68 @@ interface ProductDetailClientProps {
   onBuyNow?: (selection: PurchaseSelection) => void;
 }
 
-function formatCreatedDate(iso: string): string | null {
-  if (!iso) return null;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime()) || date.getTime() <= 0) return null;
-  return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+/* ------------------------------------------------------------------ */
+/* Collapsible section (closed by default)                             */
+/* ------------------------------------------------------------------ */
+function AccordionSection({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const uid = useId();
+  const panelId = `${uid}-panel`;
+  const buttonId = `${uid}-button`;
+
+  return (
+    <div className="border-b border-black/10">
+      <h2>
+        <button
+          id={buttonId}
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-4 py-4 text-left cursor-pointer group"
+        >
+          <span className="text-sm font-semibold tracking-wide text-black">
+            {title}
+          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`h-5 w-5 shrink-0 text-black/60 transition-transform duration-200 group-hover:text-black ${
+              open ? "rotate-180" : ""
+            }`}
+          >
+            <path d="M5 7.5l5 5 5-5" />
+          </svg>
+        </button>
+      </h2>
+
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={buttonId}
+        className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div className="pb-5">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function ProductDetailClient({
@@ -90,12 +149,12 @@ export default function ProductDetailClient({
   // Kids section does not need a size chart
   const canShowSizeChart = !isKidsSection;
   const isSizeChartOpen = showSizeChart && canShowSizeChart;
-  const [cartFeedback, setCartFeedback] = useState<"idle" | "adding" | "added" | "error">("idle");
+  const [cartFeedback, setCartFeedback] = useState<
+    "idle" | "adding" | "added" | "error"
+  >("idle");
 
   const currentImage =
     galleryImages[activeIndex] ?? galleryImages[0] ?? FALLBACK_IMG;
-  // kept from original (not rendered currently)
-  void formatCreatedDate(product.createdAt);
 
   const decrement = useCallback(
     () => setQuantity((q) => Math.max(MIN_QTY, q - 1)),
@@ -176,68 +235,62 @@ export default function ProductDetailClient({
 
   const totalPrice = product.price * quantity;
 
+  const specs: { label: string; value: string }[] = [
+    { label: "Section", value: formatProductSection(productSection) },
+    {
+      label: "Customization",
+      value: formatCustomizationMethod(product.customizationMethod),
+    },
+    ...(product.sleeveVariant
+      ? [
+          {
+            label: "Sleeve cut",
+            value: product.sleeveVariant.replace("-", " "),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-black">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 lg:py-14">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
         {/* BREADCRUMB */}
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase tracking-wider text-black/65 mb-6 sm:mb-8"
+          className="flex items-center gap-2 text-sm text-black/60 mb-6 lg:mb-8"
         >
-          <Link
-            href="/shop"
-            className="hover:text-black underline underline-offset-4 transition-colors"
-          >
-            shop
+          <Link href="/shop" className="hover:text-black transition-colors">
+            Shop
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="text-black font-bold truncate max-w-[200px] sm:max-w-md">
+          <span className="text-black truncate max-w-[220px] sm:max-w-md">
             {product.name}
           </span>
         </nav>
 
-        {/* PRODUCT DETAIL GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-          {/* LEFT: 1 TO 3 IMAGE GALLERY */}
-          <div className="lg:col-span-6 space-y-3 sm:space-y-4 lg:sticky lg:top-6">
-            <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden bg-[#EFECE4] border-2 border-black/15 shadow-editorial">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start">
+          {/* GALLERY */}
+          <div className="lg:col-span-5 w-full max-w-md mx-auto lg:max-w-none lg:mx-0 space-y-3 lg:sticky lg:top-8">
+            <div className="relative aspect-[4/5] w-full rounded-lg overflow-hidden bg-[#EFECE4]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={currentImage}
-                alt={`${product.name} - Image ${activeIndex + 1}`}
+                alt={`${product.name} - image ${activeIndex + 1}`}
                 className="w-full h-full object-cover object-center"
                 onError={(e) => {
                   e.currentTarget.src = FALLBACK_IMG;
                 }}
               />
 
-              {/* TOP TAGS */}
-              <div className="absolute top-3 left-3 right-3 flex flex-wrap gap-1.5 z-10">
-                <span className="px-2.5 py-1 rounded bg-white/95 backdrop-blur-sm border border-black text-black font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider">
-                  {formatCustomizationMethod(product.customizationMethod)}
+              {productSection !== "normal" && (
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-black text-white text-xs font-medium">
+                  {formatProductSection(productSection)}
                 </span>
-                {productSection !== "normal" && (
-                  <span className="px-2.5 py-1 rounded bg-black text-[#FAF9F6] border border-black font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider">
-                    {formatProductSection(productSection)}
-                  </span>
-                )}
-                {product.sleeveVariant && (
-                  <span className="px-2.5 py-1 rounded bg-[#FAF9F6]/95 border border-black/25 text-black font-mono text-[10px] sm:text-xs uppercase tracking-wider">
-                    {product.sleeveVariant.replace("-", " ")}
-                  </span>
-                )}
-              </div>
-
-              {galleryImages.length > 1 && (
-                <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black text-[#FAF9F6] font-mono text-[10px] sm:text-xs tracking-widest">
-                  0{activeIndex + 1} / 0{galleryImages.length}
-                </div>
               )}
             </div>
 
-            {/* THUMBNAILS (1 TO 3 IMAGES) */}
             {galleryImages.length > 1 && (
-              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="flex gap-2.5">
                 {galleryImages.map((img, idx) => {
                   const isActive = activeIndex === idx;
                   return (
@@ -245,12 +298,12 @@ export default function ProductDetailClient({
                       key={`${img}-${idx}`}
                       type="button"
                       onClick={() => setActiveIndex(idx)}
-                      aria-label={`View product image ${idx + 1}`}
+                      aria-label={`View image ${idx + 1}`}
                       aria-pressed={isActive}
-                      className={`relative aspect-square rounded-xl overflow-hidden bg-[#EFECE4] transition-all cursor-pointer ${
+                      className={`relative h-16 w-16 sm:h-20 sm:w-20 rounded-md overflow-hidden bg-[#EFECE4] transition cursor-pointer ring-offset-2 ring-offset-[#F7F5F0] ${
                         isActive
-                          ? "border-2 border-black shadow-sm"
-                          : "border border-black/20 opacity-70 hover:opacity-100 hover:border-black/60"
+                          ? "ring-2 ring-black"
+                          : "opacity-70 hover:opacity-100"
                       }`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -269,87 +322,35 @@ export default function ProductDetailClient({
             )}
           </div>
 
-          {/* RIGHT: COMPLETE PRODUCT INFORMATION */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="space-y-3 pb-5 border-b border-black/15">
-              <h1 className="font-bebas text-4xl sm:text-5xl lg:text-6xl uppercase tracking-wide text-black leading-[0.95] break-words">
-                {product.name}
-              </h1>
+          {/* PRODUCT INFO */}
+          <div className="lg:col-span-7 lg:pt-2">
+            <h1 className="font-bebas text-4xl sm:text-5xl uppercase tracking-wide leading-none break-words">
+              {product.name}
+            </h1>
 
-              <div className="flex items-baseline gap-3 flex-wrap pt-1">
-                <span className="font-bebas text-4xl sm:text-5xl text-black tracking-wide leading-none">
-                  ₹{product.price.toLocaleString("en-IN")}
-                </span>
-                <span className="px-2.5 py-0.5 rounded bg-[#EFECE4] border border-black/20 text-[11px] font-mono uppercase font-bold text-black">
-                  {product.currency || "INR"}
-                </span>
-              </div>
-            </div>
+            <p className="mt-3 text-2xl font-semibold text-black">
+              ₹{product.price.toLocaleString("en-IN")}
+              <span className="ml-2 text-xs font-normal text-black/50">
+                {product.currency || "INR"} · incl. taxes
+              </span>
+            </p>
 
-            {/* FULL DESCRIPTION */}
-            <div className="space-y-2">
-              <h2 className="font-bebas text-2xl uppercase tracking-wider text-black">
-                Product Description
-              </h2>
-              <p className="text-sm sm:text-base text-black/80 leading-relaxed whitespace-pre-line">
-                {product.description}
-              </p>
-            </div>
-
-            {/* COMPLETE SPECIFICATIONS */}
-            <div className="rounded-2xl bg-white border border-black/15 p-4 sm:p-5 space-y-3">
-              <h2 className="font-bebas text-2xl uppercase tracking-wider text-black pb-2 border-b border-black/10">
-                Kit Specifications
-              </h2>
-
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
-                  <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
-                    Section
-                  </dt>
-                  <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                    {formatProductSection(productSection)}
-                  </dd>
-                </div>
-
-                <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
-                  <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
-                    Customization Method
-                  </dt>
-                  <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                    {formatCustomizationMethod(product.customizationMethod)}
-                  </dd>
-                </div>
-
-                {product.sleeveVariant && (
-                  <div className="p-3 rounded-xl bg-[#F7F5F0] border border-black/10">
-                    <dt className="font-mono text-[10px] uppercase tracking-widest text-black/60">
-                      Sleeve Cut
-                    </dt>
-                    <dd className="font-bebas text-xl uppercase tracking-wide text-black mt-0.5">
-                      {product.sleeveVariant.replace("-", " ")}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </div>
-
-            {/* SIZE SELECTOR */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <h2 className="font-bebas text-2xl uppercase tracking-wider text-black">
-                  Select Size{" "}
-                  <span className="font-mono text-xs text-black/60 tracking-widest">
-                    ({selectedSize})
+            {/* SIZE */}
+            <div className="mt-8">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-semibold">
+                  Size
+                  <span className="ml-2 font-normal text-black/60">
+                    {selectedSize}
                   </span>
-                </h2>
+                </p>
                 {canShowSizeChart && (
                   <button
                     type="button"
                     onClick={() => setShowSizeChart(true)}
-                    className="text-xs font-mono uppercase tracking-wider underline underline-offset-4 text-black/70 hover:text-black transition-colors cursor-pointer"
+                    className="text-sm text-black/70 underline underline-offset-4 hover:text-black transition-colors cursor-pointer"
                   >
-                    View Size Chart
+                    Size chart
                   </button>
                 )}
               </div>
@@ -357,11 +358,7 @@ export default function ProductDetailClient({
               <div
                 role="radiogroup"
                 aria-label="Select size"
-                className={
-                  isKidsSection
-                    ? "grid grid-cols-2 gap-2.5"
-                    : "grid grid-cols-4 sm:grid-cols-7 gap-2"
-                }
+                className="flex flex-wrap gap-2"
               >
                 {availableSizes.map((size) => {
                   const isSelected = selectedSize === size;
@@ -375,9 +372,9 @@ export default function ProductDetailClient({
                         setSelectedSizeState(size);
                         setCartFeedback("idle");
                       }}
-                      className={`h-11 px-3 rounded-xl font-bebas text-xl tracking-wider uppercase border-2 transition-all cursor-pointer active:scale-[0.97] ${
+                      className={`h-11 min-w-[3rem] px-4 rounded-md text-sm font-medium border transition cursor-pointer ${
                         isSelected
-                          ? "bg-black text-[#FAF9F6] border-black"
+                          ? "bg-black text-white border-black"
                           : "bg-white text-black border-black/20 hover:border-black"
                       }`}
                     >
@@ -389,18 +386,16 @@ export default function ProductDetailClient({
             </div>
 
             {/* QUANTITY */}
-            <div className="space-y-3">
-              <h2 className="font-bebas text-2xl uppercase tracking-wider text-black">
-                Quantity
-              </h2>
-              <div className="flex items-center justify-between sm:justify-start gap-4 flex-wrap">
-                <div className="inline-flex items-center rounded-xl border-2 border-black bg-white overflow-hidden">
+            <div className="mt-6">
+              <p className="text-sm font-semibold mb-3">Quantity</p>
+              <div className="flex items-center gap-5 flex-wrap">
+                <div className="inline-flex items-center rounded-md border border-black/25 bg-white overflow-hidden">
                   <button
                     type="button"
                     onClick={decrement}
                     disabled={quantity <= MIN_QTY}
                     aria-label="Decrease quantity"
-                    className="w-11 h-11 flex items-center justify-center font-bebas text-2xl hover:bg-[#EFECE4] active:bg-[#E5E1D6] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors cursor-pointer"
+                    className="w-11 h-11 flex items-center justify-center text-lg hover:bg-[#EFECE4] disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent transition-colors cursor-pointer"
                   >
                     −
                   </button>
@@ -411,62 +406,65 @@ export default function ProductDetailClient({
                     value={quantity}
                     onChange={handleQtyInput}
                     aria-label="Quantity"
-                    className="w-14 h-11 text-center font-bebas text-2xl bg-transparent border-x-2 border-black focus:outline-none focus:bg-[#F7F5F0]"
+                    className="w-12 h-11 text-center text-sm font-medium bg-transparent border-x border-black/15 focus:outline-none focus:bg-[#F7F5F0]"
                   />
                   <button
                     type="button"
                     onClick={increment}
                     aria-label="Increase quantity"
-                    className="w-11 h-11 flex items-center justify-center font-bebas text-2xl hover:bg-[#EFECE4] active:bg-[#E5E1D6] transition-colors cursor-pointer"
+                    className="w-11 h-11 flex items-center justify-center text-lg hover:bg-[#EFECE4] transition-colors cursor-pointer"
                   >
                     +
                   </button>
                 </div>
 
-                <p className="font-mono text-xs uppercase tracking-wider text-black/70">
-                  Total:{" "}
-                  <span className="font-bold text-black text-sm">
+                <p className="text-sm text-black/60">
+                  Total{" "}
+                  <span className="font-semibold text-black">
                     ₹{totalPrice.toLocaleString("en-IN")}
                   </span>
                 </p>
               </div>
             </div>
 
-            {/* ADD TO CART & BUY IT NOW BUTTONS */}
-            <div className="space-y-3 pt-2">
+            {/* ACTIONS */}
+            <div className="mt-8 space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => void handleAddToCartClick()}
                   disabled={cartFeedback === "adding"}
-                  className="w-full py-3.5 px-6 rounded-xl bg-white border-2 border-black text-black hover:bg-[#EFECE4] active:scale-[0.99] disabled:opacity-60 font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer"
+                  className="w-full h-12 px-6 rounded-md bg-white border border-black text-black text-sm font-semibold hover:bg-[#EFECE4] disabled:opacity-60 transition cursor-pointer"
                 >
                   {cartFeedback === "adding"
                     ? "Adding..."
                     : cartFeedback === "added"
-                      ? "Added to Cart ✓"
-                      : "Add to Cart"}
+                      ? "Added to cart ✓"
+                      : "Add to cart"}
                 </button>
 
                 <button
                   type="button"
                   onClick={handleBuyNowClick}
-                  className="w-full py-3.5 px-6 rounded-xl bg-black border-2 border-black text-[#FAF9F6] hover:bg-neutral-800 active:scale-[0.99] font-bebas text-2xl uppercase tracking-wider transition-all cursor-pointer shadow-sm"
+                  className="w-full h-12 px-6 rounded-md bg-black border border-black text-white text-sm font-semibold hover:bg-neutral-800 transition cursor-pointer"
                 >
-                  Buy It Now
+                  Buy it now
                 </button>
               </div>
 
               {cartFeedback === "added" && (
-                <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-[#EFECE4] border border-black/20">
-                  <span className="font-mono text-xs uppercase tracking-wider text-black">
-                    Added {quantity} × {product.name} (Size {selectedSize}) to cart
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-3 px-4 py-3 rounded-md bg-white border border-black/10 text-sm"
+                >
+                  <span className="text-black/80">
+                    Added {quantity} × {product.name} (Size {selectedSize})
                   </span>
                   <Link
                     href="/cart"
-                    className="font-bebas text-lg uppercase tracking-wider underline underline-offset-4 text-black shrink-0"
+                    className="font-semibold underline underline-offset-4 shrink-0"
                   >
-                    View Cart →
+                    View cart
                   </Link>
                 </div>
               )}
@@ -474,11 +472,36 @@ export default function ProductDetailClient({
               {cartFeedback === "error" && (
                 <p
                   role="alert"
-                  className="font-mono text-xs uppercase tracking-wider text-black bg-[#EFECE4] border border-black/30 rounded-xl px-4 py-2.5"
+                  className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-4 py-3"
                 >
                   Could not add item to cart. Please try again.
                 </p>
               )}
+            </div>
+
+            {/* DETAILS (collapsed by default) — specifications first, then description */}
+            <div className="mt-10 border-t border-black/10">
+              <AccordionSection title="Kit specifications">
+                <dl className="divide-y divide-black/10 text-sm">
+                  {specs.map(({ label, value }) => (
+                    <div
+                      key={label}
+                      className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <dt className="text-black/60">{label}</dt>
+                      <dd className="font-medium text-black capitalize text-right">
+                        {value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </AccordionSection>
+
+              <AccordionSection title="Description">
+                <p className="text-sm text-black/75 leading-relaxed whitespace-pre-line">
+                  {product.description}
+                </p>
+              </AccordionSection>
             </div>
           </div>
         </div>
@@ -490,28 +513,26 @@ export default function ProductDetailClient({
           role="dialog"
           aria-modal="true"
           aria-label="Size chart"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60"
           onClick={() => setShowSizeChart(false)}
         >
           <div
-            className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-2xl bg-[#FAF9F6] border-2 border-black shadow-2xl overflow-hidden"
+            className="relative w-full max-w-3xl max-h-[92vh] flex flex-col rounded-lg bg-white shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-black/15 bg-white">
-              <h2 className="font-bebas text-2xl sm:text-3xl uppercase tracking-wider">
-                Size Chart
-              </h2>
+            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-black/10">
+              <h2 className="text-base font-semibold">Size chart</h2>
               <button
                 type="button"
                 onClick={() => setShowSizeChart(false)}
                 aria-label="Close size chart"
-                className="w-9 h-9 flex items-center justify-center rounded-full border-2 border-black font-bebas text-xl hover:bg-black hover:text-[#FAF9F6] transition-colors cursor-pointer"
+                className="w-8 h-8 flex items-center justify-center rounded-full text-black/70 hover:bg-black/5 hover:text-black transition-colors cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <div className="overflow-auto p-3 sm:p-5">
+            <div className="overflow-auto p-4 sm:p-5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={SIZE_CHART_IMG}
