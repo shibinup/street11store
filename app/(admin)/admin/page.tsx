@@ -8,7 +8,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "@/app/lib/firebase";
 import Loading from "@/app/components/loading";
 
-type Stats = { products: number; orders: number };
+type Stats = { products: number; orders: number; offers?: number; activeOffers?: number };
 
 export default function AdminDashboardPage() {
   const router = useRouter();
@@ -69,6 +69,19 @@ export default function AdminDashboardPage() {
       desc: "Track and fulfil customer orders",
       icon: (
         <path d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+      ),
+    },
+    {
+      title: "Offers",
+      href: "/admin/offers",
+      count: stats?.activeOffers ?? stats?.offers,
+      desc: "Seasonal sales, coupons & banners",
+      metaLabel:
+        typeof stats?.offers === "number"
+          ? `Active / ${stats.offers} Total`
+          : "Active",
+      icon: (
+        <path d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
       ),
     },
   ];
@@ -183,7 +196,7 @@ export default function AdminDashboardPage() {
         )}
 
         {/* STATISTIC CARDS */}
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((c) => (
             <Link
               key={c.title}
@@ -238,7 +251,7 @@ export default function AdminDashboardPage() {
                     )}
 
                     <span className="text-xs font-mono font-semibold uppercase tracking-[0.2em] text-black/55">
-                      Total
+                      {"metaLabel" in c && c.metaLabel ? c.metaLabel : "Total"}
                     </span>
                   </div>
 

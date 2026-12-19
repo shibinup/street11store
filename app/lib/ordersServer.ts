@@ -7,9 +7,23 @@ import { getUserCartItems } from "@/app/lib/cartServer";
 import { calculateShippingFee } from "@/app/lib/checkoutUtils";
 import { adminAuth, adminDb } from "@/app/lib/firebaseAdmin";
 import {
+  computeCartPricing,
+  validateCouponAgainstItems,
+} from "@/app/lib/offersEngine";
+import {
+  getLiveActiveOffers,
+  invalidateOffersCache,
+  OFFERS_COLLECTION,
+} from "@/app/lib/offersServer";
+import {
   createRazorpayOrder,
   getRazorpayCredentials,
 } from "@/app/lib/razorpayServer";
+import {
+  getOfferBadgeLabel,
+  normalizeCouponCode,
+  type AppliedOfferSummary,
+} from "@/app/types/offer";
 import {
   MAX_CART_ITEM_QTY,
   MAX_CART_UNIQUE_ITEMS,
@@ -169,10 +183,17 @@ async function resolveAuthoritativeOrderItems(params: {
   uid: string | null;
   rawItems: unknown;
   rawBuyNow: unknown;
+  rawCouponCode?: unknown;
 }): Promise<
   | {
       ok: true;
       items: OrderLineItem[];
+      originalSubtotal: number;
+      itemDiscountTotal: number;
+      orderDiscountAmount: number;
+      discountAmount: number;
+      couponCode: string | null;
+      appliedOffers: AppliedOfferSummary[];
       subtotal: number;
       shippingFee: number;
       totalAmount: number;
@@ -312,19 +333,31 @@ async function resolveAuthoritativeOrderItems(params: {
     }
   }
 
-  // Fetch live product documents directly from Firestore (bypassing stale caches for price integrity)
+  // Fetch live product documents AND live active offers directly from Firestore
+  // (bypassing stale caches for zero-trust price & promotion integrity).
   const uniqueProductIds = Array.from(
     new Set(requestedItems.map((item) => item.productId))
   );
   const productRefs = uniqueProductIds.map((productId) =>
     adminDb.collection(PRODUCTS_COLLECTION).doc(productId)
   );
-  const snapshots = await adminDb.getAll(...productRefs);
+  const [snapshots, liveOffers] = await Promise.all([
+    adminDb.getAll(...productRefs),
+    getLiveActiveOffers().catch(() => []),
+  ]);
   const snapMap = new Map(snapshots.map((snap) => [snap.id, snap]));
 
-  const lineItems: OrderLineItem[] = [];
-  let subtotal = 0;
-  let totalQuantity = 0;
+  const validatedItems: {
+    productId: string;
+    name: string;
+    originalPrice: number;
+    quantity: number;
+    size: ProductSize | null;
+    section: string;
+    customizationMethod: string;
+    sleeveVariant: string | null;
+    imageUrl: string | null;
+  }[] = [];
 
   for (const item of requestedItems) {
     const snap = snapMap.get(item.productId);
@@ -361,17 +394,15 @@ async function resolveAuthoritativeOrderItems(params: {
       };
     }
 
-    const lineTotal = Math.round(unitPrice * item.quantity * 100) / 100;
     const images = Array.isArray(data.images)
       ? data.images.filter((v): v is string => typeof v === "string" && v.length > 0)
       : [];
 
-    lineItems.push({
+    validatedItems.push({
       productId: snap.id,
       name: String(data.name || "Matchday Jersey"),
-      unitPrice,
+      originalPrice: unitPrice,
       quantity: item.quantity,
-      lineTotal,
       size: item.size ?? null,
       section: productSection,
       customizationMethod: String(data.customizationMethod || "normal").toLowerCase(),
@@ -381,14 +412,88 @@ async function resolveAuthoritativeOrderItems(params: {
           ? data.imageUrl
           : images[0] ?? null,
     });
-
-    subtotal += lineTotal;
-    totalQuantity += item.quantity;
   }
 
-  subtotal = Math.round(subtotal * 100) / 100;
+  // If the customer supplied a coupon code, validate strictly and fail loudly if invalid
+  const requestedCouponCode = normalizeCouponCode(params.rawCouponCode);
+  if (requestedCouponCode) {
+    const prePriced = computeCartPricing(
+      validatedItems.map((entry) => ({
+        productId: entry.productId,
+        price: entry.originalPrice,
+        quantity: entry.quantity,
+        section: entry.section,
+        customizationMethod: entry.customizationMethod,
+        sleeveVariant: entry.sleeveVariant,
+      })),
+      liveOffers
+    );
+
+    const check = validateCouponAgainstItems(
+      requestedCouponCode,
+      prePriced.items.map((entry, idx) => ({
+        productId: entry.productId,
+        price: entry.finalUnitPrice,
+        quantity: entry.quantity,
+        section: validatedItems[idx].section,
+        customizationMethod: validatedItems[idx].customizationMethod,
+        sleeveVariant: validatedItems[idx].sleeveVariant,
+      })),
+      liveOffers
+    );
+
+    if (!check.ok) {
+      return {
+        ok: false,
+        status: 400,
+        error: check.error,
+      };
+    }
+  }
+
+  const pricing = computeCartPricing(
+    validatedItems.map((entry) => ({
+      productId: entry.productId,
+      price: entry.originalPrice,
+      quantity: entry.quantity,
+      section: entry.section,
+      customizationMethod: entry.customizationMethod,
+      sleeveVariant: entry.sleeveVariant,
+    })),
+    liveOffers,
+    { couponCode: requestedCouponCode }
+  );
+
+  const lineItems: OrderLineItem[] = validatedItems.map((entry, idx) => {
+    const priced = pricing.items[idx];
+    return {
+      productId: entry.productId,
+      name: entry.name,
+      unitPrice: priced.finalUnitPrice,
+      originalUnitPrice: priced.originalUnitPrice,
+      discountPerUnit: priced.discountPerUnit,
+      quantity: entry.quantity,
+      lineTotal: priced.finalLineTotal,
+      originalLineTotal: priced.originalLineTotal,
+      offerId: priced.appliedOffer?.id ?? null,
+      offerTitle: priced.appliedOffer?.title ?? null,
+      offerBadgeLabel: priced.appliedOffer
+        ? getOfferBadgeLabel(priced.appliedOffer)
+        : null,
+      size: entry.size,
+      section: entry.section,
+      customizationMethod: entry.customizationMethod,
+      sleeveVariant: entry.sleeveVariant,
+      imageUrl: entry.imageUrl,
+    };
+  });
+
+  const totalQuantity = validatedItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = pricing.subtotalAfterItemOffers;
+  const orderDiscountAmount = pricing.orderOfferDiscount;
   const shippingFee = calculateShippingFee(totalQuantity);
-  const totalAmount = Math.round((subtotal + shippingFee) * 100) / 100;
+  const totalAmount =
+    Math.round(Math.max(1, subtotal - orderDiscountAmount + shippingFee) * 100) / 100;
   const amountPaise = Math.round(totalAmount * 100);
 
   if (!Number.isSafeInteger(amountPaise) || amountPaise < 100) {
@@ -402,6 +507,12 @@ async function resolveAuthoritativeOrderItems(params: {
   return {
     ok: true,
     items: lineItems,
+    originalSubtotal: pricing.originalSubtotal,
+    itemDiscountTotal: pricing.itemDiscountTotal,
+    orderDiscountAmount,
+    discountAmount: pricing.totalDiscount,
+    couponCode: pricing.appliedCouponCode,
+    appliedOffers: pricing.appliedOffers,
     subtotal,
     shippingFee,
     totalAmount,
@@ -419,6 +530,7 @@ export async function createPendingRazorpayOrder(params: {
   customer: OrderCustomerDetails;
   rawItems: unknown;
   rawBuyNow: unknown;
+  rawCouponCode?: unknown;
 }): Promise<
   | {
       ok: true;
@@ -432,6 +544,7 @@ export async function createPendingRazorpayOrder(params: {
     uid: params.user?.uid ?? null,
     rawItems: params.rawItems,
     rawBuyNow: params.rawBuyNow,
+    rawCouponCode: params.rawCouponCode,
   });
 
   if (!resolved.ok) {
@@ -451,6 +564,7 @@ export async function createPendingRazorpayOrder(params: {
       uid: params.user?.uid ?? "guest",
       customerName: params.customer.name.slice(0, 60),
       whatsapp: params.customer.whatsappE164.slice(0, 20),
+      ...(resolved.couponCode ? { couponCode: resolved.couponCode } : {}),
       ...(params.customer.phoneE164
         ? { phone: params.customer.phoneE164.slice(0, 20) }
         : {}),
@@ -469,6 +583,13 @@ export async function createPendingRazorpayOrder(params: {
     status: "created",
     fulfillmentStatus: "pending_payment",
     currency: "INR",
+    originalSubtotal: resolved.originalSubtotal,
+    itemDiscountTotal: resolved.itemDiscountTotal,
+    orderDiscountAmount: resolved.orderDiscountAmount,
+    discountAmount: resolved.discountAmount,
+    couponCode: resolved.couponCode,
+    appliedOffers: resolved.appliedOffers,
+    offerUsageCounted: false,
     subtotal: resolved.subtotal,
     shippingFee: resolved.shippingFee,
     totalAmount: resolved.totalAmount,
@@ -652,6 +773,32 @@ export async function markOrderAsPaidAndFulfill(params: {
       );
     }
 
+    // Atomically increment usageCount for any offers applied to this paid order
+    const appliedOfferIds = Array.from(
+      new Set(
+        Array.isArray(order.appliedOffers)
+          ? order.appliedOffers
+              .map((entry) => entry?.offerId)
+              .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+          : []
+      )
+    );
+    const shouldCountOfferUsage =
+      !order.offerUsageCounted && appliedOfferIds.length > 0;
+    if (shouldCountOfferUsage) {
+      for (const offerId of appliedOfferIds) {
+        const offerRef = adminDb.collection(OFFERS_COLLECTION).doc(offerId);
+        tx.set(
+          offerRef,
+          {
+            usageCount: FieldValue.increment(1),
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+    }
+
     const updatedFields = {
       status: "paid" as const,
       fulfillmentStatus: "confirmed" as const,
@@ -660,6 +807,7 @@ export async function markOrderAsPaidAndFulfill(params: {
       paymentMethod: params.paymentMethod ?? order.paymentMethod ?? null,
       verifiedVia: params.source,
       cartCleared: order.mode === "cart" ? shouldClearCart : false,
+      offerUsageCounted: Boolean(order.offerUsageCounted || shouldCountOfferUsage),
       failureReason: null,
       paidAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
@@ -690,12 +838,21 @@ export async function markOrderAsPaidAndFulfill(params: {
     return {
       found: true as const,
       alreadyPaid: false,
+      countedOffers: shouldCountOfferUsage,
       order: updatedOrder,
     };
   });
 
   if (!txOutcome.found) {
     return { found: false, alreadyPaid: false };
+  }
+
+  if ("countedOffers" in txOutcome && txOutcome.countedOffers) {
+    try {
+      invalidateOffersCache();
+    } catch {
+      // Non-fatal cache refresh error
+    }
   }
 
   return {

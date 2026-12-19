@@ -10,7 +10,14 @@ import React, {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/app/components/CartProvider";
+import { useOffers } from "@/app/components/OffersProvider";
 import { saveBuyNowSnapshot } from "@/app/lib/checkoutUtils";
+import {
+  formatOfferDiscountShort,
+  formatTimeRemaining,
+  getOfferBadgeLabel,
+  getOfferThemeConfig,
+} from "@/app/types/offer";
 import {
   getSizesForSection,
   type ProductSize,
@@ -129,6 +136,20 @@ export default function ProductDetailClient({
 
   const router = useRouter();
   const { addToCart } = useCart();
+  const { getPricingForProduct } = useOffers();
+  const [couponCopied, setCouponCopied] = useState(false);
+
+  const pricing = useMemo(
+    () =>
+      getPricingForProduct({
+        id: product.id,
+        price: product.price,
+        section: product.section,
+        customizationMethod: product.customizationMethod,
+        sleeveVariant: product.sleeveVariant,
+      }),
+    [getPricingForProduct, product]
+  );
 
   const productSection = normalizeProductSection(product.section);
   const availableSizes = useMemo(
@@ -233,7 +254,28 @@ export default function ProductDetailClient({
     };
   }, [isSizeChartOpen]);
 
-  const totalPrice = product.price * quantity;
+  const totalPrice = pricing.finalPrice * quantity;
+  const originalTotalPrice = pricing.originalPrice * quantity;
+  const activeBadgeTheme = pricing.appliedOffer
+    ? getOfferThemeConfig(pricing.appliedOffer.accentTheme)
+    : pricing.promoOffer
+      ? getOfferThemeConfig(pricing.promoOffer.accentTheme)
+      : null;
+  const offerCountdown = pricing.appliedOffer?.endsAt
+    ? formatTimeRemaining(pricing.appliedOffer.endsAt)
+    : pricing.promoOffer?.endsAt
+      ? formatTimeRemaining(pricing.promoOffer.endsAt)
+      : null;
+
+  const handleCopyPromoCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCouponCopied(true);
+      setTimeout(() => setCouponCopied(false), 2000);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const specs: { label: string; value: string }[] = [
     { label: "Section", value: formatProductSection(productSection) },
@@ -287,6 +329,14 @@ export default function ProductDetailClient({
                   {formatProductSection(productSection)}
                 </span>
               )}
+
+              {pricing.hasDiscount && pricing.badgeText && activeBadgeTheme && (
+                <span
+                  className={`absolute top-3 right-3 px-2.5 py-1 rounded-full border font-mono text-xs font-bold uppercase tracking-wider shadow-xs ${activeBadgeTheme.badgeClass}`}
+                >
+                  {pricing.badgeText}
+                </span>
+              )}
             </div>
 
             {galleryImages.length > 1 && (
@@ -328,14 +378,87 @@ export default function ProductDetailClient({
               {product.name}
             </h1>
 
-            <p className="mt-3 text-2xl text-black">
-              <span className="font-price">
-                ₹{product.price.toLocaleString("en-IN")}
-              </span>
-              <span className="ml-2 text-xs font-normal text-black/50">
+            <div className="mt-3 flex flex-wrap items-baseline gap-2.5">
+              <p className="text-2xl sm:text-3xl text-black">
+                <span className="font-price">
+                  ₹{pricing.finalPrice.toLocaleString("en-IN")}
+                </span>
+              </p>
+              {pricing.hasDiscount && (
+                <>
+                  <span className="font-price text-base text-black/45 line-through">
+                    ₹{pricing.originalPrice.toLocaleString("en-IN")}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold uppercase text-emerald-800">
+                    Save ₹{pricing.discountAmount.toLocaleString("en-IN")} (
+                    {pricing.discountPercent}% off)
+                  </span>
+                </>
+              )}
+              <span className="text-xs font-normal text-black/50">
                 {product.currency || "INR"} · incl. taxes
               </span>
-            </p>
+            </div>
+
+            {/* ACTIVE OFFER DETAILS CALLOUT */}
+            {(pricing.appliedOffer || pricing.promoOffer) && (
+              <div className="mt-4 rounded-xl border border-black/15 bg-white p-3.5 space-y-2">
+                {pricing.appliedOffer && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-700">
+                        {getOfferBadgeLabel(pricing.appliedOffer)} • Auto-Applied
+                      </p>
+                      <p className="text-sm font-semibold text-black">
+                        {pricing.appliedOffer.title}
+                      </p>
+                    </div>
+                    {offerCountdown && (
+                      <span className="shrink-0 px-2.5 py-1 rounded-full bg-[#EFECE4] font-mono text-[10px] font-bold uppercase text-black">
+                        {offerCountdown}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {pricing.promoOffer && (
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 ${
+                      pricing.appliedOffer ? "pt-2 border-t border-black/10" : ""
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-black/60">
+                        {getOfferBadgeLabel(pricing.promoOffer)} •{" "}
+                        {formatOfferDiscountShort(pricing.promoOffer)}
+                      </p>
+                      <p className="text-xs text-black/80">
+                        {pricing.promoOffer.title}
+                        {pricing.promoOffer.minOrderValue
+                          ? ` (orders ₹${pricing.promoOffer.minOrderValue.toLocaleString("en-IN")}+)`
+                          : ""}
+                      </p>
+                    </div>
+                    {pricing.promoOffer.applyMode === "coupon" &&
+                      pricing.promoOffer.couponCode && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyPromoCode(
+                              pricing.promoOffer!.couponCode!
+                            )
+                          }
+                          className="shrink-0 px-3 py-1 rounded-lg border border-dashed border-black bg-[#FAF9F6] hover:bg-black hover:text-[#FAF9F6] font-mono text-[11px] font-bold uppercase tracking-wider transition cursor-pointer"
+                        >
+                          {couponCopied
+                            ? "Copied ✓"
+                            : pricing.promoOffer.couponCode}
+                        </button>
+                      )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* SIZE */}
             <div className="mt-8">
@@ -425,6 +548,11 @@ export default function ProductDetailClient({
                   <span className="font-price text-black">
                     ₹{totalPrice.toLocaleString("en-IN")}
                   </span>
+                  {pricing.hasDiscount && (
+                    <span className="ml-2 font-price text-xs text-black/40 line-through">
+                      ₹{originalTotalPrice.toLocaleString("en-IN")}
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

@@ -4,6 +4,12 @@ import React, { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowIcon, CloseIcon, SearchIcon } from "@/app/components/icons";
+import { useOffers } from "@/app/components/OffersProvider";
+import {
+  formatOfferDiscountShort,
+  getOfferBadgeLabel,
+  getOfferThemeConfig,
+} from "@/app/types/offer";
 import {
   areFiltersEqual,
   buildShopSearchParams,
@@ -117,6 +123,7 @@ function toDraftValues(filters: ShopFilterState): DraftFilterValues {
     minPrice: filters.minPrice !== null ? String(filters.minPrice) : "",
     maxPrice: filters.maxPrice !== null ? String(filters.maxPrice) : "",
     sleeve: filters.sleeve,
+    onSale: filters.onSale,
   };
 }
 
@@ -124,8 +131,10 @@ export default function ShopCollectionClient({
   initialFilters,
   initialData,
 }: ShopCollectionClientProps) {
+  void initialFilters;
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const { getPricingForProduct, getOfferById } = useOffers();
 
   // Derive committed filters directly from live URL query params so any URL change
   // (from Home links, Navbar, Back/Forward, or Apply/Search) immediately syncs.
@@ -138,9 +147,15 @@ export default function ShopCollectionClient({
         maxPrice: searchParams.get("maxPrice"),
         search: searchParams.get("search"),
         sleeve: searchParams.get("sleeve"),
+        offer: searchParams.get("offer"),
+        onSale: searchParams.get("onSale"),
       }),
     [searchParams]
   );
+
+  const activeOffer = committedFilters.offer
+    ? getOfferById(committedFilters.offer)
+    : null;
 
   // Track whether the user changed filters client-side since the last server initialData
   const [ssrDataRef, setSsrDataRef] = useState(initialData);
@@ -150,6 +165,23 @@ export default function ShopCollectionClient({
     setSsrDataRef(initialData);
     setHasClientNavigated(false);
   }
+
+  // Track last committed filters signature so draft inputs reset cleanly on URL changes
+  const committedKey = useMemo(
+    () =>
+      JSON.stringify([
+        committedFilters.section,
+        committedFilters.method,
+        committedFilters.minPrice,
+        committedFilters.maxPrice,
+        committedFilters.search,
+        committedFilters.sleeve,
+        committedFilters.offer,
+        committedFilters.onSale,
+      ]),
+    [committedFilters]
+  );
+  const [lastSyncedKey, setLastSyncedKey] = useState(committedKey);
 
   // Staged filter inputs (only applied when clicking Apply button)
   const [draftFilters, setDraftFilters] = useState<DraftFilterValues>(() =>
@@ -161,18 +193,11 @@ export default function ShopCollectionClient({
     committedFilters.search
   );
 
-  // Sync draft controls & search input whenever URL-derived committedFilters change
-  useEffect(() => {
+  if (committedKey !== lastSyncedKey) {
+    setLastSyncedKey(committedKey);
     setDraftFilters(toDraftValues(committedFilters));
     setSearchInput(committedFilters.search);
-  }, [
-    committedFilters.section,
-    committedFilters.method,
-    committedFilters.minPrice,
-    committedFilters.maxPrice,
-    committedFilters.search,
-    committedFilters.sleeve,
-  ]);
+  }
 
   // Mobile filter drawer toggle
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -223,13 +248,18 @@ export default function ShopCollectionClient({
 
   // Detect whether draft filter controls differ from committed filters
   const hasUnappliedFilterChanges = useMemo(() => {
-    const candidate = handleFiltering(draftFilters, committedFilters.search);
+    const candidate = handleFiltering(
+      draftFilters,
+      committedFilters.search,
+      committedFilters.offer
+    );
     return (
       candidate.section !== committedFilters.section ||
       candidate.method !== committedFilters.method ||
       candidate.minPrice !== committedFilters.minPrice ||
       candidate.maxPrice !== committedFilters.maxPrice ||
-      candidate.sleeve !== committedFilters.sleeve
+      candidate.sleeve !== committedFilters.sleeve ||
+      candidate.onSale !== committedFilters.onSale
     );
   }, [draftFilters, committedFilters]);
 
@@ -245,7 +275,11 @@ export default function ShopCollectionClient({
   // Apply filter button click handler
   const onApplyFilters = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const nextFilters = handleFiltering(draftFilters, committedFilters.search);
+    const nextFilters = handleFiltering(
+      draftFilters,
+      committedFilters.search,
+      committedFilters.offer
+    );
     setDraftFilters(toDraftValues(nextFilters));
     setMobileFiltersOpen(false);
     if (!areFiltersEqual(nextFilters, committedFilters)) {
@@ -300,7 +334,9 @@ export default function ShopCollectionClient({
     committedFilters.minPrice !== null ||
     committedFilters.maxPrice !== null ||
     committedFilters.sleeve !== "all" ||
-    committedFilters.search !== "";
+    committedFilters.search !== "" ||
+    committedFilters.offer !== "" ||
+    committedFilters.onSale;
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] text-black">
@@ -311,9 +347,34 @@ export default function ShopCollectionClient({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8">
             <div className="space-y-3 max-w-2xl">
+              {activeOffer && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-block px-3 py-1 rounded-full border font-mono text-[10px] font-bold uppercase tracking-widest ${
+                      getOfferThemeConfig(activeOffer.accentTheme).badgeClass
+                    }`}
+                  >
+                    {getOfferBadgeLabel(activeOffer)} •{" "}
+                    {formatOfferDiscountShort(activeOffer)}
+                  </span>
+                  {activeOffer.applyMode === "coupon" &&
+                    activeOffer.couponCode && (
+                      <span className="inline-block px-2.5 py-1 rounded-md border border-dashed border-black bg-white font-mono text-[10px] font-bold uppercase tracking-widest">
+                        Code: {activeOffer.couponCode}
+                      </span>
+                    )}
+                </div>
+              )}
               <h1 className="font-bebas text-5xl sm:text-6xl lg:text-7xl uppercase tracking-wide text-black leading-[0.95]">
-                Full Collection
+                {activeOffer
+                  ? activeOffer.title
+                  : committedFilters.onSale
+                    ? "Live Offers & Sale"
+                    : "Full Collection"}
               </h1>
+              {activeOffer?.subtitle && (
+                <p className="text-sm text-black/70">{activeOffer.subtitle}</p>
+              )}
             </div>
 
             {/* SEARCH BAR (commits ONLY on Search button click / submit) */}
@@ -433,6 +494,16 @@ export default function ShopCollectionClient({
             {committedFilters.sleeve !== "all" && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-black text-xs font-mono uppercase">
                 Sleeve: {committedFilters.sleeve}
+              </span>
+            )}
+            {committedFilters.onSale && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-700 text-white text-xs font-mono uppercase font-bold">
+                On Sale Only
+              </span>
+            )}
+            {committedFilters.offer && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black text-[#FAF9F6] text-xs font-mono uppercase font-bold">
+                Offer: {activeOffer?.title || committedFilters.offer}
               </span>
             )}
             {committedFilters.search && (
@@ -697,6 +768,31 @@ export default function ShopCollectionClient({
                 </div>
               </div>
 
+              {/* ON SALE / OFFERS FILTER */}
+              <div className="pt-2 border-t border-black/10">
+                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-black/15 bg-[#F7F5F0] cursor-pointer hover:border-black transition-colors">
+                  <div>
+                    <span className="block font-bebas text-lg uppercase tracking-wider text-black leading-none">
+                      Offers &amp; Sale Only
+                    </span>
+                    <span className="text-[11px] text-black/60">
+                      Show kits with active discounts
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={draftFilters.onSale}
+                    onChange={(e) =>
+                      setDraftFilters((prev) => ({
+                        ...prev,
+                        onSale: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-black cursor-pointer shrink-0"
+                  />
+                </label>
+              </div>
+
               {/* APPLY & CLEAR BUTTONS */}
               <div className="pt-3 border-t border-black/10 space-y-2">
                 <button
@@ -775,7 +871,18 @@ export default function ShopCollectionClient({
                   {products.map((product) => {
                     const displayImg =
                       product.imageUrl || product.images[0] || FALLBACK_IMG;
-                    const originalPrice = Math.round(product.price * 1.3);
+                    const pricing = getPricingForProduct({
+                      id: product.id,
+                      price: product.price,
+                      section: product.section,
+                      customizationMethod: product.customizationMethod,
+                      sleeveVariant: product.sleeveVariant,
+                    });
+                    const offerBadgeTheme = pricing.appliedOffer
+                      ? getOfferThemeConfig(pricing.appliedOffer.accentTheme)
+                      : pricing.promoOffer
+                        ? getOfferThemeConfig(pricing.promoOffer.accentTheme)
+                        : null;
 
                     return (
                       <Link
@@ -812,6 +919,15 @@ export default function ShopCollectionClient({
                             )}
                           </div>
 
+                          {/* LIVE OFFER BADGE */}
+                          {pricing.badgeText && offerBadgeTheme && (
+                            <span
+                              className={`absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-10 px-2 py-0.5 sm:py-1 rounded-full border font-mono text-[8px] sm:text-[9px] font-bold uppercase tracking-wider shadow-xs ${offerBadgeTheme.badgeClass}`}
+                            >
+                              {pricing.badgeText}
+                            </span>
+                          )}
+
                           {/* HOVER CTA */}
                           <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 pointer-events-none hidden sm:block translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
                             <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-black text-[#F7F5F0] text-[11px] font-semibold uppercase tracking-wider">
@@ -829,10 +945,20 @@ export default function ShopCollectionClient({
                             {product.name}
                           </h3>
 
-                          <div className="mt-1 flex items-baseline gap-2">
+                          <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                             <span className="font-price text-sm text-black">
-                              ₹{product.price.toLocaleString("en-IN")}
+                              ₹{pricing.finalPrice.toLocaleString("en-IN")}
                             </span>
+                            {pricing.hasDiscount && (
+                              <>
+                                <span className="font-price text-[11px] text-black/40 line-through">
+                                  ₹{pricing.originalPrice.toLocaleString("en-IN")}
+                                </span>
+                                <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase">
+                                  {pricing.discountPercent}% off
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </Link>

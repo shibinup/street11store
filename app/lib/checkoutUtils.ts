@@ -3,6 +3,7 @@ import type { ShopProduct } from "@/app/types/shop";
 export const STORE_WHATSAPP_NUMBER = "+91 9746642994";
 export const STORE_WHATSAPP_DIGITS = "919746642994";
 export const BUY_NOW_STORAGE_KEY = "street11_buy_now_item";
+export const APPLIED_COUPON_STORAGE_KEY = "street11_applied_coupon";
 
 export interface BuyNowSnapshot {
   product: ShopProduct;
@@ -80,5 +81,39 @@ export function clearBuyNowSnapshot(): void {
     window.sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
   } catch {
     // Ignore sessionStorage errors in restricted browser modes
+  }
+}
+
+export function saveAppliedCouponCode(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const cleaned = code.trim().toUpperCase();
+    if (cleaned) {
+      window.sessionStorage.setItem(APPLIED_COUPON_STORAGE_KEY, cleaned);
+    } else {
+      window.sessionStorage.removeItem(APPLIED_COUPON_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+export function readAppliedCouponCode(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return (window.sessionStorage.getItem(APPLIED_COUPON_STORAGE_KEY) || "")
+      .trim()
+      .toUpperCase();
+  } catch {
+    return "";
+  }
+}
+
+export function clearAppliedCouponCode(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(APPLIED_COUPON_STORAGE_KEY);
+  } catch {
+    // Ignore sessionStorage errors
   }
 }

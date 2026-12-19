@@ -11,6 +11,12 @@ import {
 } from "firebase-admin/firestore";
 import { adminDb } from "@/app/lib/firebaseAdmin";
 import {
+  doesOfferMatchProduct,
+  getBestAutomaticOfferForProduct,
+} from "@/app/lib/offersEngine";
+import { getPublicActiveOffers } from "@/app/lib/offersServer";
+import type { PublicOffer } from "@/app/types/offer";
+import {
   DEFAULT_SHOP_FILTERS,
   INITIAL_PAGE_SIZE,
   MORE_PAGE_SIZE,
@@ -106,8 +112,30 @@ function mapDocToShopProduct(doc: DocumentSnapshot<DocumentData>): ShopProduct {
 
 function matchesProductFilters(
   product: ShopProduct,
-  filters: ShopFilterState
+  filters: ShopFilterState,
+  offerContext?: {
+    targetOffer: PublicOffer | null;
+    activeOffers: PublicOffer[];
+  }
 ): boolean {
+  if (filters.offer) {
+    const target = offerContext?.targetOffer;
+    if (!target || !doesOfferMatchProduct(target, product)) {
+      return false;
+    }
+  }
+
+  if (filters.onSale) {
+    const activeOffers = offerContext?.activeOffers ?? [];
+    const { offer, discountAmount } = getBestAutomaticOfferForProduct(
+      product,
+      activeOffers
+    );
+    if (!offer || discountAmount <= 0) {
+      return false;
+    }
+  }
+
   if (
     filters.section !== "all" &&
     normalizeProductSection(product.section) !== filters.section
@@ -365,7 +393,11 @@ async function scanWithCursorPagination(
   pageSize: number,
   initialCursor: ResolvedCursor | null,
   baseQuery: Query<DocumentData>,
-  orderedByPrice: boolean
+  orderedByPrice: boolean,
+  offerContext?: {
+    targetOffer: PublicOffer | null;
+    activeOffers: PublicOffer[];
+  }
 ): Promise<{
   products: ShopProduct[];
   nextCursor: string | null;
@@ -401,7 +433,7 @@ async function scanWithCursorPagination(
 
     for (const doc of snapshot.docs) {
       const product = mapDocToShopProduct(doc);
-      if (matchesProductFilters(product, filters)) {
+      if (matchesProductFilters(product, filters, offerContext)) {
         matched.push(product);
         matchedDocs.push(doc);
         if (matched.length > pageSize) {
@@ -459,10 +491,38 @@ async function fetchShopPage(
   }
 
   const hasSearch = filters.search.length > 0;
-  const requiresScan = hasSearch || filters.section === "normal";
+  const hasOfferFilter = Boolean(filters.offer || filters.onSale);
+  const requiresScan = hasSearch || filters.section === "normal" || hasOfferFilter;
 
-  // Search queries and legacy-compatible "normal" section queries use cursor-based
-  // batch scanning on top of the indexed base query so Show More (8+8+) works identically.
+  let offerContext:
+    | { targetOffer: PublicOffer | null; activeOffers: PublicOffer[] }
+    | undefined;
+
+  if (hasOfferFilter) {
+    const activeOffers = await getPublicActiveOffers().catch(() => []);
+    const targetOffer = filters.offer
+      ? activeOffers.find((entry) => entry.id === filters.offer) ?? null
+      : null;
+
+    if (filters.offer && !targetOffer) {
+      return {
+        success: true,
+        products: [],
+        nextCursor: null,
+        hasMore: false,
+        count: 0,
+        pageSize,
+        fetchedAt: Date.now(),
+        appliedFilters: filters,
+        source: "database",
+      };
+    }
+
+    offerContext = { targetOffer, activeOffers };
+  }
+
+  // Search queries, offer/onSale filters, and legacy-compatible "normal" section queries
+  // use cursor-based batch scanning on top of the indexed base query so Show More (8+8+) works identically.
   if (requiresScan) {
     try {
       const { query: baseQuery, orderedByPrice } = buildQueryWithMeta(filters, {
@@ -473,7 +533,8 @@ async function fetchShopPage(
         pageSize,
         resolvedCursor,
         baseQuery,
-        orderedByPrice
+        orderedByPrice,
+        offerContext
       );
 
       return {
@@ -497,7 +558,8 @@ async function fetchShopPage(
         pageSize,
         resolvedCursor,
         fallbackBase,
-        false
+        false,
+        offerContext
       );
 
       return {
@@ -616,6 +678,8 @@ export async function getInitial(
     maxPrice: string | number | null;
     search: string | null;
     sleeve: string | null;
+    offer: string | null;
+    onSale: string | boolean | null;
   }>
 ): Promise<ShopPageResponse> {
   const filters = normalizeShopFilters(rawFilters);
@@ -639,6 +703,8 @@ export async function getMore(
     maxPrice: string | number | null;
     search: string | null;
     sleeve: string | null;
+    offer: string | null;
+    onSale: string | boolean | null;
   }>,
   cursor: string
 ): Promise<ShopPageResponse> {

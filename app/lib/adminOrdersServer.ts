@@ -2,6 +2,7 @@ import "server-only";
 
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/app/lib/firebaseAdmin";
+import type { AppliedOfferSummary } from "@/app/types/offer";
 import type {
   AdminOrderRecord,
   CheckoutMode,
@@ -115,8 +116,21 @@ function normalizeItems(rawItems: unknown): OrderLineItem[] {
       productId: String(item.productId ?? ""),
       name: String(item.name ?? "Matchday Jersey"),
       unitPrice: asNumber(item.unitPrice, 0),
+      originalUnitPrice: asNullableNumber(item.originalUnitPrice) ?? undefined,
+      discountPerUnit: asNullableNumber(item.discountPerUnit) ?? undefined,
       quantity: Math.max(1, Math.floor(asNumber(item.quantity, 1))),
       lineTotal: asNumber(item.lineTotal, 0),
+      originalLineTotal: asNullableNumber(item.originalLineTotal) ?? undefined,
+      offerId:
+        typeof item.offerId === "string" && item.offerId ? item.offerId : null,
+      offerTitle:
+        typeof item.offerTitle === "string" && item.offerTitle
+          ? item.offerTitle
+          : null,
+      offerBadgeLabel:
+        typeof item.offerBadgeLabel === "string" && item.offerBadgeLabel
+          ? item.offerBadgeLabel
+          : null,
       size: typeof item.size === "string" && item.size ? item.size : null,
       section:
         typeof item.section === "string" && item.section ? item.section : null,
@@ -199,6 +213,20 @@ export function serializeOrderDoc(
     status: normalizePaymentStatus(data.status),
     fulfillmentStatus: normalizeFulfillmentStatus(data.fulfillmentStatus),
     currency: "INR",
+    originalSubtotal: asNumber(data.originalSubtotal, asNumber(data.subtotal, 0)),
+    itemDiscountTotal: asNumber(data.itemDiscountTotal, 0),
+    orderDiscountAmount: asNumber(data.orderDiscountAmount, 0),
+    discountAmount: asNumber(data.discountAmount, 0),
+    couponCode:
+      typeof data.couponCode === "string" && data.couponCode.trim()
+        ? data.couponCode.trim()
+        : null,
+    appliedOffers: Array.isArray(data.appliedOffers)
+      ? (data.appliedOffers.filter(
+          (entry): entry is AppliedOfferSummary =>
+            Boolean(entry && typeof entry === "object" && "offerId" in entry)
+        ) as AppliedOfferSummary[])
+      : [],
     subtotal: asNumber(data.subtotal, 0),
     shippingFee: asNumber(data.shippingFee, 0),
     totalAmount: asNumber(data.totalAmount, 0),

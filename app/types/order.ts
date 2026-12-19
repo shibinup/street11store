@@ -1,3 +1,5 @@
+import type { AppliedOfferSummary } from "@/app/types/offer";
+
 export type CheckoutMode = "buy-now" | "cart";
 
 export type OrderPaymentStatus = "created" | "paid" | "failed" | "refunded";
@@ -39,8 +41,14 @@ export interface OrderLineItem {
   productId: string;
   name: string;
   unitPrice: number;
+  originalUnitPrice?: number;
+  discountPerUnit?: number;
   quantity: number;
   lineTotal: number;
+  originalLineTotal?: number;
+  offerId?: string | null;
+  offerTitle?: string | null;
+  offerBadgeLabel?: string | null;
   size?: string | null;
   section?: string | null;
   customizationMethod: string;
@@ -60,6 +68,13 @@ export interface OrderDocument {
   status: OrderPaymentStatus;
   fulfillmentStatus: OrderFulfillmentStatus;
   currency: "INR";
+  originalSubtotal?: number;
+  itemDiscountTotal?: number;
+  orderDiscountAmount?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  appliedOffers?: AppliedOfferSummary[];
+  offerUsageCounted?: boolean;
   subtotal: number;
   shippingFee: number;
   totalAmount: number;
@@ -98,6 +113,12 @@ export interface AdminOrderRecord {
   status: OrderPaymentStatus;
   fulfillmentStatus: OrderFulfillmentStatus;
   currency: "INR";
+  originalSubtotal: number;
+  itemDiscountTotal: number;
+  orderDiscountAmount: number;
+  discountAmount: number;
+  couponCode: string | null;
+  appliedOffers: AppliedOfferSummary[];
   subtotal: number;
   shippingFee: number;
   totalAmount: number;
@@ -135,6 +156,12 @@ export interface CreateRazorpayOrderResponse {
   orderNumber?: string;
   amountPaise?: number;
   currency?: "INR";
+  originalSubtotal?: number;
+  itemDiscountTotal?: number;
+  orderDiscountAmount?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  appliedOffers?: AppliedOfferSummary[];
   subtotal?: number;
   shippingFee?: number;
   totalAmount?: number;
@@ -156,6 +183,12 @@ export interface VerifyRazorpayPaymentResponse {
   status?: OrderPaymentStatus;
   mode?: CheckoutMode;
   clearClientCart?: boolean;
+  originalSubtotal?: number;
+  itemDiscountTotal?: number;
+  orderDiscountAmount?: number;
+  discountAmount?: number;
+  couponCode?: string | null;
+  appliedOffers?: AppliedOfferSummary[];
   subtotal?: number;
   shippingFee?: number;
   totalAmount?: number;

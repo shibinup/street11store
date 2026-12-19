@@ -22,6 +22,7 @@ export interface DraftFilterValues {
   minPrice: string;
   maxPrice: string;
   sleeve: SleeveFilter;
+  onSale: boolean;
 }
 
 export function buildShopSearchParams(
@@ -48,6 +49,12 @@ export function buildShopSearchParams(
   if (filters.sleeve && filters.sleeve !== "all") {
     params.set("sleeve", filters.sleeve);
   }
+  if (filters.offer) {
+    params.set("offer", filters.offer);
+  }
+  if (filters.onSale) {
+    params.set("onSale", "true");
+  }
   if (cursor) {
     params.set("cursor", cursor);
   }
@@ -65,6 +72,8 @@ export function getCollectionQueryKey(filters: ShopFilterState) {
       maxPrice: filters.maxPrice,
       search: filters.search,
       sleeve: filters.sleeve,
+      offer: filters.offer,
+      onSale: filters.onSale,
     },
   ] as const;
 }
@@ -79,7 +88,9 @@ export function areFiltersEqual(
     a.minPrice === b.minPrice &&
     a.maxPrice === b.maxPrice &&
     a.search === b.search &&
-    a.sleeve === b.sleeve
+    a.sleeve === b.sleeve &&
+    a.offer === b.offer &&
+    a.onSale === b.onSale
   );
 }
 
@@ -90,7 +101,8 @@ export function areFiltersEqual(
  */
 export function handleFiltering(
   draftFilters: DraftFilterValues,
-  committedSearch: string
+  committedSearch: string,
+  committedOffer = ""
 ): ShopFilterState {
   return normalizeShopFilters({
     section: draftFilters.section,
@@ -99,6 +111,8 @@ export function handleFiltering(
     maxPrice: draftFilters.maxPrice,
     sleeve: draftFilters.sleeve,
     search: committedSearch,
+    offer: committedOffer,
+    onSale: draftFilters.onSale,
   });
 }
 

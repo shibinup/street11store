@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
           customer?: unknown;
           items?: unknown;
           buyNow?: unknown;
+          couponCode?: unknown;
         }
       | null;
 
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
       customer: customerValidation.customer,
       rawItems: body.items,
       rawBuyNow: body.buyNow,
+      rawCouponCode: body.couponCode,
     });
 
     if (!result.ok) {
@@ -92,6 +94,12 @@ export async function POST(req: NextRequest) {
       orderNumber: order.orderNumber,
       amountPaise: order.amountPaise,
       currency: order.currency,
+      originalSubtotal: order.originalSubtotal,
+      itemDiscountTotal: order.itemDiscountTotal,
+      orderDiscountAmount: order.orderDiscountAmount,
+      discountAmount: order.discountAmount,
+      couponCode: order.couponCode ?? null,
+      appliedOffers: order.appliedOffers ?? [],
       subtotal: order.subtotal,
       shippingFee: order.shippingFee,
       totalAmount: order.totalAmount,

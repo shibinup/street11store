@@ -393,9 +393,21 @@ function AdminOrderDetailClient() {
                       </div>
 
                       <p className="font-mono text-xs text-black/65">
-                        Qty: {item.quantity} × {formatInr(item.unitPrice)} •
-                        Product ID: {item.productId}
+                        Qty: {item.quantity} × {formatInr(item.unitPrice)}
+                        {item.originalUnitPrice &&
+                        item.originalUnitPrice > item.unitPrice ? (
+                          <span className="ml-1.5 line-through text-black/40">
+                            {formatInr(item.originalUnitPrice)}
+                          </span>
+                        ) : null}
+                        {" • "}Product ID: {item.productId}
                       </p>
+                      {item.offerBadgeLabel && (
+                        <span className="inline-block rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-800">
+                          {item.offerBadgeLabel}
+                          {item.offerTitle ? ` • ${item.offerTitle}` : ""}
+                        </span>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -406,9 +418,20 @@ function AdminOrderDetailClient() {
                 <div className="flex items-center justify-between font-mono text-xs text-black/75">
                   <dt>Subtotal ({order.totalQuantity} items)</dt>
                   <dd className="font-bold text-black">
-                    {formatInr(order.subtotal)}
+                    {formatInr(order.originalSubtotal || order.subtotal)}
                   </dd>
                 </div>
+                {order.discountAmount > 0 && (
+                  <div className="flex items-center justify-between font-mono text-xs text-emerald-800">
+                    <dt>
+                      Offer Savings
+                      {order.couponCode ? ` (Code: ${order.couponCode})` : ""}
+                    </dt>
+                    <dd className="font-bold">
+                      −{formatInr(order.discountAmount)}
+                    </dd>
+                  </div>
+                )}
                 <div className="flex items-center justify-between font-mono text-xs text-black/75">
                   <dt>Shipping Fee</dt>
                   <dd className="font-bold text-black">

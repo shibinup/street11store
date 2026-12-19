@@ -6,6 +6,9 @@ import { useSearchParams } from "next/navigation";
 import Script from "next/script";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useCart } from "@/app/components/CartProvider";
+import { useOffers } from "@/app/components/OffersProvider";
+import { computeCartPricing } from "@/app/lib/offersEngine";
+import { getOfferBadgeLabel } from "@/app/types/offer";
 import {
   ArrowIcon,
   CartIcon,
@@ -15,9 +18,12 @@ import {
 } from "@/app/components/icons";
 import {
   calculateShippingFee,
+  clearAppliedCouponCode,
   clearBuyNowSnapshot,
   getShippingTierLabel,
+  readAppliedCouponCode,
   readBuyNowSnapshot,
+  saveAppliedCouponCode,
   STORE_WHATSAPP_DIGITS,
 } from "@/app/lib/checkoutUtils";
 import {
@@ -203,6 +209,15 @@ export default function CheckoutPageClient() {
     updateItemSize,
     clearCart,
   } = useCart();
+  const { offers } = useOffers();
+
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string>(() =>
+    readAppliedCouponCode()
+  );
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const rawMode = searchParams.get("mode");
   const isBuyNowMode = rawMode === "buy-now";
@@ -452,14 +467,31 @@ export default function CheckoutPageClient() {
     [checkoutItems]
   );
 
-  const subtotal = useMemo(
-    () =>
-      checkoutItems.reduce(
-        (sum, item) => sum + item.product.price * item.quantity,
-        0
-      ),
-    [checkoutItems]
-  );
+  const checkoutPricing = useMemo(() => {
+    const inputs = checkoutItems.map((item) => ({
+      productId: item.product.id,
+      price: item.product.price,
+      quantity: item.quantity,
+      section: item.product.section,
+      customizationMethod: item.product.customizationMethod,
+      sleeveVariant: item.product.sleeveVariant,
+    }));
+    return computeCartPricing(inputs, offers, {
+      couponCode: appliedCoupon || null,
+    });
+  }, [checkoutItems, offers, appliedCoupon]);
+
+  const itemPricingByKey = useMemo(() => {
+    const map = new Map<string, (typeof checkoutPricing.items)[number]>();
+    checkoutItems.forEach((item, idx) => {
+      if (checkoutPricing.items[idx]) {
+        map.set(item.itemKey, checkoutPricing.items[idx]);
+      }
+    });
+    return map;
+  }, [checkoutItems, checkoutPricing]);
+
+  const subtotal = checkoutPricing.finalSubtotal;
 
   const shippingFee = useMemo(
     () => calculateShippingFee(totalQuantity),
@@ -470,6 +502,68 @@ export default function CheckoutPageClient() {
     [totalQuantity]
   );
   const grandTotal = subtotal + shippingFee;
+
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponError(null);
+    setCouponSuccess(null);
+
+    const code = couponInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!code) {
+      setCouponError("Please enter a promo code.");
+      return;
+    }
+
+    if (checkoutItems.length === 0) {
+      setCouponError("No items in checkout to apply a promo code.");
+      return;
+    }
+
+    setValidatingCoupon(true);
+    try {
+      const res = await fetch("/api/offers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code,
+          items: checkoutItems.map((item) => ({
+            productId: item.product.id,
+            quantity: item.quantity,
+          })),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        code?: string;
+        discountAmount?: number;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.success || !data.code) {
+        throw new Error(data?.error || "Invalid promo code.");
+      }
+
+      setAppliedCoupon(data.code);
+      saveAppliedCouponCode(data.code);
+      setCouponInput("");
+      setCouponSuccess(
+        `Applied ${data.code} — you save ₹${(data.discountAmount ?? 0).toLocaleString("en-IN")}!`
+      );
+    } catch (err) {
+      setCouponError(
+        err instanceof Error ? err.message : "Could not apply promo code."
+      );
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon("");
+    clearAppliedCouponCode();
+    setCouponError(null);
+    setCouponSuccess(null);
+  };
 
   const isIndia = form.country === "India";
   const resolvedCountry =
@@ -580,7 +674,16 @@ export default function CheckoutPageClient() {
         "",
         "Order Summary:",
         `Total Quantity: ${totalQuantity} ${totalQuantity === 1 ? "kit" : "kits"}`,
-        `Subtotal: ₹${subtotal.toLocaleString("en-IN")}`,
+        `Subtotal: ₹${checkoutPricing.originalSubtotal.toLocaleString("en-IN")}`,
+        ...(checkoutPricing.totalDiscount > 0
+          ? [
+              `Offer Savings${
+                checkoutPricing.appliedCouponCode
+                  ? ` (${checkoutPricing.appliedCouponCode})`
+                  : ""
+              }: -₹${checkoutPricing.totalDiscount.toLocaleString("en-IN")}`,
+            ]
+          : []),
         `Shipping (${shippingTierLabel}): ₹${shippingFee.toLocaleString("en-IN")}${
           orderType === "international"
             ? " (International shipping & payment to be confirmed on DM)"
@@ -603,7 +706,9 @@ export default function CheckoutPageClient() {
       checkoutItems,
       isBuyNowMode,
       totalQuantity,
-      subtotal,
+      checkoutPricing.originalSubtotal,
+      checkoutPricing.totalDiscount,
+      checkoutPricing.appliedCouponCode,
       shippingTierLabel,
       shippingFee,
       grandTotal,
@@ -656,6 +761,7 @@ export default function CheckoutPageClient() {
         ? {
             mode: "buy-now" as const,
             customer: deliverySnapshot,
+            couponCode: checkoutPricing.appliedCouponCode || undefined,
             buyNow: {
               productId: effectiveBuyNowProduct?.id,
               quantity: buyNowQty,
@@ -665,6 +771,7 @@ export default function CheckoutPageClient() {
         : {
             mode: "cart" as const,
             customer: deliverySnapshot,
+            couponCode: checkoutPricing.appliedCouponCode || undefined,
             items: checkoutItems.map((item) => ({
               productId: item.product.id,
               quantity: item.quantity,
@@ -773,6 +880,8 @@ export default function CheckoutPageClient() {
             } else if (isBuyNowMode) {
               clearBuyNowSnapshot();
             }
+            clearAppliedCouponCode();
+            setAppliedCoupon("");
 
             setPaymentPhase("succeeded");
           } catch (verifyErr) {
@@ -943,11 +1052,29 @@ export default function CheckoutPageClient() {
                       <span>Subtotal</span>
                       <span className="font-price">
                         ₹
-                        {(confirmedOrder.receipt.subtotal ?? 0).toLocaleString(
-                          "en-IN"
-                        )}
+                        {(
+                          confirmedOrder.receipt.originalSubtotal ??
+                          confirmedOrder.receipt.subtotal ??
+                          0
+                        ).toLocaleString("en-IN")}
                       </span>
                     </div>
+                    {(confirmedOrder.receipt.discountAmount ?? 0) > 0 && (
+                      <div className="flex justify-between text-emerald-800 font-bold">
+                        <span>
+                          Offer Savings
+                          {confirmedOrder.receipt.couponCode
+                            ? ` (${confirmedOrder.receipt.couponCode})`
+                            : ""}
+                        </span>
+                        <span className="font-price">
+                          −₹
+                          {(
+                            confirmedOrder.receipt.discountAmount ?? 0
+                          ).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
                       <span>Shipping</span>
                       <span className="font-price">
@@ -1385,7 +1512,15 @@ export default function CheckoutPageClient() {
                       item.product.imageUrl ||
                       item.product.images[0] ||
                       FALLBACK_IMG;
-                    const lineTotal = item.product.price * item.quantity;
+                    const pricedItem = itemPricingByKey.get(item.itemKey);
+                    const unitPrice = pricedItem?.finalUnitPrice ?? item.product.price;
+                    const originalUnitPrice =
+                      pricedItem?.originalUnitPrice ?? item.product.price;
+                    const hasItemDiscount =
+                      Boolean(pricedItem?.appliedOffer) &&
+                      unitPrice < originalUnitPrice;
+                    const lineTotal =
+                      pricedItem?.finalLineTotal ?? item.product.price * item.quantity;
 
                     return (
                       <div
@@ -1457,6 +1592,11 @@ export default function CheckoutPageClient() {
                                   item.product.customizationMethod
                                 )}
                               </span>
+                              {pricedItem?.appliedOffer && (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[9px] font-bold uppercase text-emerald-800">
+                                  {getOfferBadgeLabel(pricedItem.appliedOffer)}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -1502,8 +1642,13 @@ export default function CheckoutPageClient() {
                               <span className="font-mono text-xs text-black/70">
                                 Qty: {item.quantity} ×{" "}
                                 <span className="font-price">
-                                  ₹{item.product.price.toLocaleString("en-IN")}
+                                  ₹{unitPrice.toLocaleString("en-IN")}
                                 </span>
+                                {hasItemDiscount && (
+                                  <span className="ml-1 font-price text-[10px] line-through text-black/40">
+                                    ₹{originalUnitPrice.toLocaleString("en-IN")}
+                                  </span>
+                                )}
                               </span>
                             )}
 
@@ -1517,6 +1662,69 @@ export default function CheckoutPageClient() {
                   })}
                 </div>
 
+                {/* PROMO CODE */}
+                <div className="pt-2 border-t border-black/10 space-y-2">
+                  {appliedCoupon && checkoutPricing.appliedCouponCode ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[11px] font-bold uppercase text-emerald-900">
+                          Promo Applied: {checkoutPricing.appliedCouponCode}
+                        </p>
+                        <p className="text-[11px] text-emerald-700">
+                          You save ₹
+                          {checkoutPricing.orderOfferDiscount.toLocaleString(
+                            "en-IN"
+                          )}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="text-xs font-mono font-bold uppercase underline text-emerald-900 hover:text-black cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => void handleApplyCoupon(e)}
+                      className="flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) =>
+                          setCouponInput(
+                            e.target.value
+                              .toUpperCase()
+                              .replace(/[^A-Z0-9_-]/g, "")
+                          )
+                        }
+                        placeholder="Have a promo code?"
+                        maxLength={32}
+                        className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#F7F5F0] border border-black/20 font-mono text-xs uppercase placeholder:normal-case placeholder:font-sans focus:border-black focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={validatingCoupon}
+                        className="h-10 px-4 rounded-xl bg-black text-[#FAF9F6] text-xs font-mono font-bold uppercase hover:bg-neutral-800 disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {validatingCoupon ? "..." : "Apply"}
+                      </button>
+                    </form>
+                  )}
+                  {couponError && (
+                    <p className="text-[11px] text-red-700 font-mono">
+                      {couponError}
+                    </p>
+                  )}
+                  {couponSuccess && !couponError && (
+                    <p className="text-[11px] text-emerald-700 font-mono">
+                      {couponSuccess}
+                    </p>
+                  )}
+                </div>
+
                 {/* PRICE & SHIPPING BREAKDOWN */}
                 <dl className="space-y-3 text-sm pt-2 border-t border-black/15">
                   <div className="flex items-center justify-between gap-3">
@@ -1525,9 +1733,23 @@ export default function CheckoutPageClient() {
                       {totalQuantity === 1 ? "item" : "items"})
                     </dt>
                     <dd className="font-price text-xl text-black">
-                      ₹{subtotal.toLocaleString("en-IN")}
+                      ₹{checkoutPricing.originalSubtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
+
+                  {checkoutPricing.totalDiscount > 0 && (
+                    <div className="flex items-center justify-between gap-3 text-emerald-800">
+                      <dt className="font-bebas text-xl uppercase tracking-wider">
+                        Offer Savings
+                        {checkoutPricing.appliedCouponCode
+                          ? ` (${checkoutPricing.appliedCouponCode})`
+                          : ""}
+                      </dt>
+                      <dd className="font-price text-xl">
+                        −₹{checkoutPricing.totalDiscount.toLocaleString("en-IN")}
+                      </dd>
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-3">
                     <dt className="font-bebas text-xl uppercase tracking-wider text-black/75">

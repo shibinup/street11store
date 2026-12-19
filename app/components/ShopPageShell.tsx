@@ -14,6 +14,8 @@ export type ShopSearchParams = Promise<{
   maxPrice?: string | string[];
   search?: string | string[];
   sleeve?: string | string[];
+  offer?: string | string[];
+  onSale?: string | string[];
 }>;
 
 function firstParam(val?: string | string[]): string | undefined {
@@ -68,6 +70,8 @@ async function ShopDataLoader({
     maxPrice: firstParam(resolved.maxPrice),
     search: firstParam(resolved.search),
     sleeve: firstParam(resolved.sleeve),
+    offer: firstParam(resolved.offer),
+    onSale: firstParam(resolved.onSale),
   });
 
   let initialData: ShopPageResponse;

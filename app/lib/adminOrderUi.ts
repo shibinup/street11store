@@ -103,10 +103,19 @@ export function buildAdminOrderSuccessWhatsAppMessage(
     itemLines,
     "",
     `Total Kits: ${order.totalQuantity}`,
-    `Subtotal: ${formatInr(order.subtotal)}`,
-    `Shipping: ${formatInr(order.shippingFee)}`,
-    `Total Paid: ${formatInr(order.totalAmount)} — Paid Successfully!`,
+    `Subtotal: ${formatInr(order.originalSubtotal || order.subtotal)}`,
   ];
+
+  if (order.discountAmount > 0) {
+    lines.push(
+      `Offer Savings${order.couponCode ? ` (${order.couponCode})` : ""}: -${formatInr(order.discountAmount)}`
+    );
+  }
+
+  lines.push(
+    `Shipping: ${formatInr(order.shippingFee)}`,
+    `Total Paid: ${formatInr(order.totalAmount)} — Paid Successfully!`
+  );
 
   if (order.trackingNote) {
     lines.push("", `Shipping Note: ${order.trackingNote}`);

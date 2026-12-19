@@ -18,6 +18,8 @@ export async function GET(req: NextRequest) {
     maxPrice: searchParams.get("maxPrice"),
     search: searchParams.get("search"),
     sleeve: searchParams.get("sleeve"),
+    offer: searchParams.get("offer"),
+    onSale: searchParams.get("onSale"),
   };
 
   const normalizedFilters = normalizeShopFilters(rawFilters);

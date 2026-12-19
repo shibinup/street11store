@@ -6,10 +6,13 @@ import Image from "next/image";
 import { Bebas_Neue } from "next/font/google";
 import { db } from "@/app/lib/firebase";
 import { ArrowIcon } from "@/app/components/icons";
+import OfferBanners from "@/app/components/OfferBanners";
+import { useOffers } from "@/app/components/OffersProvider";
 import {
   formatCustomizationMethod,
   normalizeProductSection,
 } from "@/app/types/shop";
+import { getOfferThemeConfig } from "@/app/types/offer";
 
 
 import {
@@ -318,6 +321,8 @@ const DEMO_LATEST_PRODUCTS: Product[] = [
  */
 
 export default function UserHomePage() {
+  const { getPricingForProduct } = useOffers();
+
   // PRODUCTS
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -535,6 +540,10 @@ export default function UserHomePage() {
   </div>
 </section>
 
+      {/* =========================================================
+          LIVE ADMIN OFFERS / SEASONAL BANNERS
+      ========================================================= */}
+      <OfferBanners />
 
       {/* =========================================================
           LATEST 10 PRODUCTS
@@ -634,7 +643,18 @@ export default function UserHomePage() {
                 (product.images && product.images[0]) ||
                 FALLBACK_IMG;
               const productHref = `/shop/${encodeURIComponent(product.id)}`;
-              const originalPrice = Math.round(product.price * 1.3);
+              const pricing = getPricingForProduct({
+                id: product.id,
+                price: product.price,
+                section: product.section,
+                customizationMethod: product.customizationMethod,
+                sleeveVariant: product.sleeveVariant,
+              });
+              const offerBadgeTheme = pricing.appliedOffer
+                ? getOfferThemeConfig(pricing.appliedOffer.accentTheme)
+                : pricing.promoOffer
+                  ? getOfferThemeConfig(pricing.promoOffer.accentTheme)
+                  : null;
 
               return (
                 <Link
@@ -664,6 +684,15 @@ export default function UserHomePage() {
                       </span>
                     )}
 
+                    {/* LIVE OFFER BADGE */}
+                    {pricing.badgeText && offerBadgeTheme && (
+                      <span
+                        className={`absolute top-2.5 right-2.5 z-10 px-2 py-1 rounded-full border text-[9px] font-mono font-bold uppercase tracking-wider shadow-xs ${offerBadgeTheme.badgeClass}`}
+                      >
+                        {pricing.badgeText}
+                      </span>
+                    )}
+
                     {/* HOVER CTA */}
                     <div className="absolute inset-x-0 bottom-0 p-2.5 z-10 pointer-events-none translate-y-2 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100">
                       <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-lg bg-black text-[#F7F5F0] text-[11px] font-semibold uppercase tracking-wider">
@@ -682,13 +711,20 @@ export default function UserHomePage() {
                       {product.name}
                     </h3>
 
-                    <div className="mt-1 flex items-baseline gap-2">
+                    <div className="mt-1 flex items-baseline gap-2 flex-wrap">
                       <span className="font-price text-sm text-black">
-                        ₹{product.price.toLocaleString("en-IN")}
+                        ₹{pricing.finalPrice.toLocaleString("en-IN")}
                       </span>
-                      <span className="font-price text-[11px] text-black/40 line-through">
-                        ₹{originalPrice.toLocaleString("en-IN")}
-                      </span>
+                      {pricing.hasDiscount && (
+                        <>
+                          <span className="font-price text-[11px] text-black/40 line-through">
+                            ₹{pricing.originalPrice.toLocaleString("en-IN")}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase">
+                            Save ₹{pricing.discountAmount.toLocaleString("en-IN")}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </Link>

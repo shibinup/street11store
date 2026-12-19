@@ -13,6 +13,11 @@ import {
 } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useCart } from "@/app/components/CartProvider";
+import { useOffers } from "@/app/components/OffersProvider";
+import {
+  formatOfferDiscountShort,
+  getOfferTargetHref,
+} from "@/app/types/offer";
 
 interface NavItem {
   id: number;
@@ -83,6 +88,7 @@ export default function UserNavbar() {
     clearAuthError,
   } = useAuth();
   const { totalItems: cartCount } = useCart();
+  const { marqueeOffers } = useOffers();
 
   const isOpen = openForPath === pathname;
   const isAccountOpen = accountOpenForPath === pathname;
@@ -131,6 +137,25 @@ export default function UserNavbar() {
         <div className="animate-marquee w-max whitespace-nowrap flex items-center gap-6 sm:gap-8 font-mono text-black">
           {[0, 1].map((n) => (
             <React.Fragment key={n}>
+              {marqueeOffers.map((offer) => (
+                <Link
+                  key={`${n}-${offer.id}`}
+                  href={getOfferTargetHref(offer)}
+                  className="shrink-0 inline-flex items-center gap-1.5 hover:underline underline-offset-2"
+                >
+                  <span className="px-1.5 py-0.5 rounded bg-black text-[#FAF9F6] text-[9px] leading-none">
+                    {offer.discountType !== "none"
+                      ? formatOfferDiscountShort(offer)
+                      : "OFFER"}
+                  </span>
+                  <span>
+                    {offer.title}
+                    {offer.applyMode === "coupon" && offer.couponCode
+                      ? ` • CODE: ${offer.couponCode}`
+                      : ""}
+                  </span>
+                </Link>
+              ))}
               <span className="shrink-0">• STREET 11 FOOTBALL VAULT</span>
               <span className="shrink-0">OFFICIAL MATCHDAY KITS</span>
               <span className="shrink-0">CUSTOM EMBROIDERY &amp; SUBLIMATION</span>

@@ -68,6 +68,8 @@ export interface ShopFilterState {
   maxPrice: number | null;
   search: string;
   sleeve: SleeveFilter;
+  offer: string;
+  onSale: boolean;
 }
 
 export interface ShopPageResponse {
@@ -92,6 +94,8 @@ export const DEFAULT_SHOP_FILTERS: ShopFilterState = {
   maxPrice: null,
   search: "",
   sleeve: "all",
+  offer: "",
+  onSale: false,
 };
 
 export function isDefaultShopFilters(filters: ShopFilterState): boolean {
@@ -101,7 +105,9 @@ export function isDefaultShopFilters(filters: ShopFilterState): boolean {
     filters.minPrice === null &&
     filters.maxPrice === null &&
     filters.search === "" &&
-    filters.sleeve === "all"
+    filters.sleeve === "all" &&
+    filters.offer === "" &&
+    !filters.onSale
   );
 }
 
@@ -229,6 +235,8 @@ export function normalizeShopFilters(
     maxPrice: string | number | null;
     search: string | null;
     sleeve: string | null;
+    offer: string | null;
+    onSale: string | boolean | null;
   }>
 ): ShopFilterState {
   let minPrice = parsePriceParam(raw?.minPrice);
@@ -238,6 +246,13 @@ export function normalizeShopFilters(
     [minPrice, maxPrice] = [maxPrice, minPrice];
   }
 
+  const rawOffer = (raw?.offer || "").trim();
+  const safeOffer = /^[a-zA-Z0-9_-]{1,128}$/.test(rawOffer) ? rawOffer : "";
+  const onSale =
+    raw?.onSale === true ||
+    raw?.onSale === "true" ||
+    raw?.onSale === "1";
+
   return {
     section: normalizeSectionFilter(raw?.section),
     method: normalizeCustomizationFilter(raw?.method),
@@ -245,5 +260,7 @@ export function normalizeShopFilters(
     maxPrice,
     search: (raw?.search || "").trim().slice(0, 120),
     sleeve: normalizeSleeveFilter(raw?.sleeve),
+    offer: safeOffer,
+    onSale,
   };
 }

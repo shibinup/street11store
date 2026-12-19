@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useCart } from "@/app/components/CartProvider";
+import { useOffers } from "@/app/components/OffersProvider";
+import { computeCartPricing } from "@/app/lib/offersEngine";
+import {
+  clearAppliedCouponCode,
+  readAppliedCouponCode,
+  saveAppliedCouponCode,
+} from "@/app/lib/checkoutUtils";
+import { getOfferBadgeLabel } from "@/app/types/offer";
 import {
   ArrowIcon,
   CartIcon,
@@ -59,6 +67,25 @@ export default function CartPageClient() {
 
   const [confirmClear, setConfirmClear] = useState(false);
   const showConfirmClear = confirmClear && uniqueCount > 0;
+  const { offers } = useOffers();
+
+  // Read the clock only on the client, after mount, so Date.now() is never
+  // evaluated during prerender. Refreshes every minute so offer expiry/start
+  // times are respected while the page stays open.
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<string>(() =>
+    readAppliedCouponCode()
+  );
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponSuccess, setCouponSuccess] = useState<string | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   // Resolve product details only for IDs missing from client cache
   useEffect(() => {
@@ -83,34 +110,131 @@ export default function CartPageClient() {
     [items, productsById]
   );
 
-  const { subtotal, availableItemCount, unavailableCount, missingSizeCount } =
-    useMemo(() => {
-      let total = 0;
-      let available = 0;
-      let unavailable = 0;
-      let missingSize = 0;
+  const {
+    pricing,
+    availableItemCount,
+    unavailableCount,
+    missingSizeCount,
+    itemPricingByKey,
+  } = useMemo(() => {
+    const pricedInputs: {
+      itemKey: string;
+      productId: string;
+      price: number;
+      quantity: number;
+      section?: string | null;
+      customizationMethod?: string | null;
+      sleeveVariant?: string | null;
+    }[] = [];
+    let available = 0;
+    let unavailable = 0;
+    let missingSize = 0;
 
-      for (const entry of entries) {
-        if (entry.product === null) {
-          unavailable += 1;
-          continue;
-        }
-        if (entry.product) {
-          total += entry.product.price * entry.quantity;
-          available += entry.quantity;
-          if (!isValidSizeForSection(entry.size, entry.product.section)) {
-            missingSize += 1;
-          }
+    for (const entry of entries) {
+      if (entry.product === null) {
+        unavailable += 1;
+        continue;
+      }
+      if (entry.product) {
+        pricedInputs.push({
+          itemKey: entry.itemKey,
+          productId: entry.product.id,
+          price: entry.product.price,
+          quantity: entry.quantity,
+          section: entry.product.section,
+          customizationMethod: entry.product.customizationMethod,
+          sleeveVariant: entry.product.sleeveVariant,
+        });
+        available += entry.quantity;
+        if (!isValidSizeForSection(entry.size, entry.product.section)) {
+          missingSize += 1;
         }
       }
+    }
 
-      return {
-        subtotal: total,
-        availableItemCount: available,
-        unavailableCount: unavailable,
-        missingSizeCount: missingSize,
-      };
-    }, [entries]);
+    // Until the client clock is known, price without offers. `nowMs` is always
+    // passed so computeCartPricing never falls back to Date.now() during render.
+    const computed = computeCartPricing(
+      pricedInputs,
+      nowMs === null ? [] : offers,
+      {
+        couponCode: appliedCoupon || null,
+        nowMs: nowMs ?? 0,
+      }
+    );
+    const byKey = new Map(
+      pricedInputs.map((input, idx) => [input.itemKey, computed.items[idx]])
+    );
+
+    return {
+      pricing: computed,
+      availableItemCount: available,
+      unavailableCount: unavailable,
+      missingSizeCount: missingSize,
+      itemPricingByKey: byKey,
+    };
+  }, [entries, offers, appliedCoupon, nowMs]);
+
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCouponError(null);
+    setCouponSuccess(null);
+
+    const code = couponInput.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (!code) {
+      setCouponError("Please enter a promo code.");
+      return;
+    }
+
+    const validItems = entries
+      .filter((entry) => entry.product)
+      .map((entry) => ({
+        productId: entry.product!.id,
+        quantity: entry.quantity,
+      }));
+
+    if (validItems.length === 0) {
+      setCouponError("Add available kits before applying a promo code.");
+      return;
+    }
+
+    setValidatingCoupon(true);
+    try {
+      const res = await fetch("/api/offers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, items: validItems }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        code?: string;
+        discountAmount?: number;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.success || !data.code) {
+        throw new Error(data?.error || "Invalid promo code.");
+      }
+      setAppliedCoupon(data.code);
+      saveAppliedCouponCode(data.code);
+      setCouponInput("");
+      setCouponSuccess(
+        `Applied ${data.code} — you save ₹${(data.discountAmount ?? 0).toLocaleString("en-IN")}!`
+      );
+    } catch (err) {
+      setCouponError(
+        err instanceof Error ? err.message : "Could not apply promo code."
+      );
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon("");
+    clearAppliedCouponCode();
+    setCouponError(null);
+    setCouponSuccess(null);
+  };
 
   const handleQtyInput = (itemKey: string, rawValue: string) => {
     const digits = rawValue.replace(/\D/g, "");
@@ -361,7 +485,16 @@ export default function CartPageClient() {
 
                 const imgSrc =
                   product.imageUrl || product.images[0] || FALLBACK_IMG;
-                const lineTotal = product.price * quantity;
+                const pricedItem = itemPricingByKey.get(itemKey);
+                const unitPrice = pricedItem?.finalUnitPrice ?? product.price;
+                const originalUnitPrice =
+                  pricedItem?.originalUnitPrice ?? product.price;
+                const hasItemDiscount =
+                  Boolean(pricedItem?.appliedOffer) &&
+                  unitPrice < originalUnitPrice;
+                const lineTotal = pricedItem?.finalLineTotal ?? product.price * quantity;
+                const originalLineTotal =
+                  pricedItem?.originalLineTotal ?? product.price * quantity;
                 const productHref = `/shop/${encodeURIComponent(product.id)}`;
                 const allowedSizes = getSizesForSection(product.section);
                 const hasValidSize = isValidSizeForSection(
@@ -413,17 +546,34 @@ export default function CartPageClient() {
                             <p className="mt-0.5 text-xs text-black/55">
                               {meta}
                             </p>
-                            <p className="mt-1 text-xs text-black/60">
-                              <span className="font-price">
-                                ₹{product.price.toLocaleString("en-IN")}
-                              </span>{" "}
-                              each
+                            <p className="mt-1 text-xs text-black/60 flex flex-wrap items-center gap-1.5">
+                              <span className="font-price text-black">
+                                ₹{unitPrice.toLocaleString("en-IN")}
+                              </span>
+                              {hasItemDiscount && (
+                                <span className="font-price text-[11px] line-through text-black/40">
+                                  ₹{originalUnitPrice.toLocaleString("en-IN")}
+                                </span>
+                              )}
+                              <span>each</span>
+                              {pricedItem?.appliedOffer && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 font-mono text-[9px] font-bold uppercase text-emerald-800">
+                                  {getOfferBadgeLabel(pricedItem.appliedOffer)}
+                                </span>
+                              )}
                             </p>
                           </div>
 
-                          <p className="font-price text-lg sm:text-xl text-black leading-none shrink-0">
-                            ₹{lineTotal.toLocaleString("en-IN")}
-                          </p>
+                          <div className="text-right shrink-0">
+                            <p className="font-price text-lg sm:text-xl text-black leading-none">
+                              ₹{lineTotal.toLocaleString("en-IN")}
+                            </p>
+                            {hasItemDiscount && (
+                              <p className="mt-0.5 font-price text-[11px] text-black/40 line-through">
+                                ₹{originalLineTotal.toLocaleString("en-IN")}
+                              </p>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -544,26 +694,91 @@ export default function CartPageClient() {
                   </p>
                 )}
 
-                <dl className="space-y-2.5 text-sm">
+                {/* PROMO CODE */}
+                <div className="pt-2 border-t border-black/10 space-y-2">
+                  {appliedCoupon && pricing.appliedCouponCode ? (
+                    <div className="flex items-center justify-between gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="font-mono text-[11px] font-bold uppercase text-emerald-900">
+                          Code: {pricing.appliedCouponCode}
+                        </p>
+                        <p className="text-[11px] text-emerald-700">
+                          Saving ₹{pricing.orderOfferDiscount.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="text-xs font-mono uppercase underline text-emerald-900 hover:text-black cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={(e) => void handleApplyCoupon(e)} className="flex gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) =>
+                          setCouponInput(
+                            e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "")
+                          )
+                        }
+                        placeholder="Promo code"
+                        maxLength={32}
+                        className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[#F7F5F0] border border-black/15 font-mono text-xs uppercase placeholder:normal-case placeholder:font-sans focus:border-black focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={validatingCoupon}
+                        className="h-9 px-3.5 rounded-lg bg-black text-[#FAF9F6] text-xs font-mono font-bold uppercase hover:bg-neutral-800 disabled:opacity-50 cursor-pointer shrink-0"
+                      >
+                        {validatingCoupon ? "..." : "Apply"}
+                      </button>
+                    </form>
+                  )}
+                  {couponError && (
+                    <p className="text-[11px] text-red-700">{couponError}</p>
+                  )}
+                  {couponSuccess && !couponError && (
+                    <p className="text-[11px] text-emerald-700">{couponSuccess}</p>
+                  )}
+                </div>
+
+                <dl className="space-y-2.5 text-sm pt-2 border-t border-black/10">
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-black/60">
                       Subtotal ({availableItemCount}{" "}
                       {availableItemCount === 1 ? "item" : "items"})
                     </dt>
                     <dd className="font-price">
-                      ₹{subtotal.toLocaleString("en-IN")}
+                      ₹{pricing.originalSubtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
+
+                  {pricing.totalDiscount > 0 && (
+                    <div className="flex items-center justify-between gap-3 text-emerald-800">
+                      <dt>
+                        Offer savings
+                        {pricing.appliedCouponCode
+                          ? ` (${pricing.appliedCouponCode})`
+                          : ""}
+                      </dt>
+                      <dd className="font-price">
+                        −₹{pricing.totalDiscount.toLocaleString("en-IN")}
+                      </dd>
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-black/60">Shipping</dt>
                     <dd className="text-black/60">Calculated at checkout</dd>
                   </div>
 
-                  <div className="pt-3 mt-1 flex items-baseline justify-between gap-3">
+                  <div className="pt-3 mt-1 flex items-baseline justify-between gap-3 border-t border-black/10">
                     <dt className="text-base font-semibold">Estimated total</dt>
                     <dd className="font-price text-2xl leading-none">
-                      ₹{subtotal.toLocaleString("en-IN")}
+                      ₹{pricing.finalSubtotal.toLocaleString("en-IN")}
                     </dd>
                   </div>
                 </dl>
