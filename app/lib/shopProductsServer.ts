@@ -20,20 +20,33 @@ import {
   DEFAULT_SHOP_FILTERS,
   INITIAL_PAGE_SIZE,
   MORE_PAGE_SIZE,
+  SHOP_PRODUCTS_CACHE_TAG,
   formatCustomizationMethod,
   formatProductSection,
-  isDefaultShopFilters,
+  getShopPresetCacheKey,
+  getShopPresetCacheTag,
   normalizeProductSection,
   normalizeShopFilters,
   type ShopFilterState,
   type ShopPageResponse,
+  type ShopPresetCacheKey,
   type ShopProduct,
 } from "@/app/types/shop";
 
 const PRODUCTS_COLLECTION = "products";
 const MAX_SCAN_BATCHES = 20;
 const EIGHT_HOURS_SECONDS = 8 * 60 * 60;
-const TWENTY_FOUR_HOURS_SECONDS = 24 * 60 * 60;
+const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60;
+
+const PRESET_FILTERS_MAP: Record<ShopPresetCacheKey, ShopFilterState> = {
+  all: DEFAULT_SHOP_FILTERS,
+  "sleeve:full-sleeve": { ...DEFAULT_SHOP_FILTERS, sleeve: "full-sleeve" },
+  "sleeve:half-sleeve": { ...DEFAULT_SHOP_FILTERS, sleeve: "half-sleeve" },
+  "sleeve:five-sleeve": { ...DEFAULT_SHOP_FILTERS, sleeve: "five-sleeve" },
+  "section:normal": { ...DEFAULT_SHOP_FILTERS, section: "normal" },
+  "section:kids": { ...DEFAULT_SHOP_FILTERS, section: "kids" },
+  "section:imported": { ...DEFAULT_SHOP_FILTERS, section: "imported" },
+};
 
 interface ParsedCursor {
   id: string;
@@ -650,25 +663,34 @@ async function fetchShopPage(
 }
 
 /**
- * Cached server fetch for ONLY the 15 latest added products (default unfiltered shop view).
- * Revalidates after 8 hours.
+ * Cached server fetch for standalone shop landing views (15 latest products, no cursor):
+ * - default `/shop`
+ * - single sleeve (`full-sleeve`, `half-sleeve`, `five-sleeve`)
+ * - single section (`normal`, `kids`, `imported`)
+ *
+ * Tagged with both the global `shop-products` tag and a granular preset tag so admin
+ * mutations only invalidate affected lists. Revalidates every 8 hours (7-day expiry).
  */
-async function getCachedLatestShopProducts(): Promise<ShopPageResponse> {
+async function getCachedShopPresetPage(
+  presetKey: ShopPresetCacheKey
+): Promise<ShopPageResponse> {
   "use cache";
   cacheLife({
     stale: 300,
     revalidate: EIGHT_HOURS_SECONDS,
-    expire: TWENTY_FOUR_HOURS_SECONDS,
+    expire: SEVEN_DAYS_SECONDS,
   });
-  cacheTag("shop-products");
+  cacheTag(SHOP_PRODUCTS_CACHE_TAG, getShopPresetCacheTag(presetKey));
 
-  return fetchShopPage(DEFAULT_SHOP_FILTERS, INITIAL_PAGE_SIZE, null);
+  return fetchShopPage(PRESET_FILTERS_MAP[presetKey], INITIAL_PAGE_SIZE, null);
 }
 
 /**
  * Server-side initial page fetch (15 products).
- * Only the default unfiltered/unsearched latest 15 products are cached (8-hour revalidation).
- * All filter and search queries bypass server cache and read directly from Firestore.
+ * Standalone homepage/shop landing presets (all, full-sleeve, half-sleeve, five-sleeve,
+ * normal, kids, imported — with no secondary filters) are cached server-side.
+ * All combined filter, price, method, search, offer, and onSale queries bypass cache
+ * and read directly from Firestore.
  */
 export async function getInitial(
   rawFilters?: Partial<{
@@ -683,11 +705,13 @@ export async function getInitial(
   }>
 ): Promise<ShopPageResponse> {
   const filters = normalizeShopFilters(rawFilters);
+  const presetKey = getShopPresetCacheKey(filters);
 
-  if (isDefaultShopFilters(filters)) {
-    return getCachedLatestShopProducts();
+  if (presetKey) {
+    return getCachedShopPresetPage(presetKey);
   }
-   await connection();
+
+  await connection();
   return fetchShopPage(filters, INITIAL_PAGE_SIZE, null);
 }
 
@@ -715,6 +739,33 @@ export async function getMore(
 }
 
 /**
+ * Long-lived server-side cache for a single product lookup by Firestore document ID.
+ * - Found products use `cacheLife("max")` (5m client stale, 30d revalidate, 1y expire)
+ *   and are immediately invalidated on admin edit/delete via `product:${cleanId}`.
+ * - Missing products use `cacheLife("minutes")` to absorb bad traffic without
+ *   locking a 404 permanently.
+ */
+async function getCachedProductById(
+  cleanId: string
+): Promise<ShopProduct | null> {
+  "use cache";
+  cacheTag(SHOP_PRODUCTS_CACHE_TAG, `product:${cleanId}`);
+
+  const snap = await adminDb
+    .collection(PRODUCTS_COLLECTION)
+    .doc(cleanId)
+    .get();
+
+  if (!snap.exists) {
+    cacheLife("minutes");
+    return null;
+  }
+
+  cacheLife("max");
+  return mapDocToShopProduct(snap);
+}
+
+/**
  * Server-side cached single product lookup by Firestore document ID.
  * Ensures 1 to 3 product images are normalized and cached with product-level tags.
  */
@@ -724,27 +775,7 @@ export async function getProductById(
   const cleanId = id.trim();
   if (!cleanId) return null;
 
-  const cached = unstable_cache(
-    async (): Promise<ShopProduct | null> => {
-      const snap = await adminDb
-        .collection(PRODUCTS_COLLECTION)
-        .doc(cleanId)
-        .get();
-
-      if (!snap.exists) {
-        return null;
-      }
-
-      return mapDocToShopProduct(snap);
-    },
-    ["shop-product", cleanId],
-    {
-      revalidate: false,
-      tags: ["shop-products", `product:${cleanId}`],
-    }
-  );
-
-  return cached();
+  return getCachedProductById(cleanId);
 }
 
 /**

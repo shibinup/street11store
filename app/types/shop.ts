@@ -87,6 +87,18 @@ export interface ShopPageResponse {
 export const INITIAL_PAGE_SIZE = 15;
 export const MORE_PAGE_SIZE = 8;
 
+
+export const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
+
+export type ShopPresetCacheKey =
+  | "all"
+  | "sleeve:full-sleeve"
+  | "sleeve:half-sleeve"
+  | "sleeve:five-sleeve"
+  | "section:normal"
+  | "section:kids"
+  | "section:imported";
+
 export const DEFAULT_SHOP_FILTERS: ShopFilterState = {
   section: "all",
   method: "all",
@@ -109,6 +121,49 @@ export function isDefaultShopFilters(filters: ShopFilterState): boolean {
     filters.offer === "" &&
     !filters.onSale
   );
+}
+
+/**
+ * Returns a canonical cache key for standalone shop landing views (default `/shop`,
+ * a single sleeve filter, or a single section filter) with no secondary filters
+ * (price, customization method, search, offer, or onSale) and no combined section+sleeve.
+ * Returns `null` for any combined or secondary filter so those always bypass cache.
+ */
+export function getShopPresetCacheKey(
+  filters: ShopFilterState
+): ShopPresetCacheKey | null {
+  if (
+    filters.method !== "all" ||
+    filters.minPrice !== null ||
+    filters.maxPrice !== null ||
+    filters.search !== "" ||
+    filters.offer !== "" ||
+    filters.onSale
+  ) {
+    return null;
+  }
+
+  if (filters.section === "all" && filters.sleeve === "all") {
+    return "all";
+  }
+
+  if (filters.section === "all" && filters.sleeve !== "all") {
+    return `sleeve:${filters.sleeve}`;
+  }
+
+  if (filters.sleeve === "all" && filters.section !== "all") {
+    return `section:${filters.section}`;
+  }
+
+  return null;
+}
+
+export function isCacheableShopFilters(filters: ShopFilterState): boolean {
+  return getShopPresetCacheKey(filters) !== null;
+}
+
+export function getShopPresetCacheTag(preset: ShopPresetCacheKey): string {
+  return `${SHOP_PRODUCTS_CACHE_TAG}:${preset}`;
 }
 
 export function normalizeProductSection(value?: unknown): ProductSection {

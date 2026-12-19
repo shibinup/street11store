@@ -16,10 +16,13 @@ import {
 } from "@/app/lib/productStorageServer";
 import { FieldValue } from "firebase-admin/firestore";
 import {
+  getShopPresetCacheTag,
   isValidCustomizationForSection,
   normalizeCustomizationFilter,
   normalizeProductSection,
+  normalizeSleeveFilter,
   type ProductSection,
+  type SleeveFilter,
 } from "@/app/types/shop";
 
 const MAX_NAME_LENGTH = 100;
@@ -35,7 +38,6 @@ const ALLOWED_SLEEVE_VARIANTS = [
 type SleeveVariant = (typeof ALLOWED_SLEEVE_VARIANTS)[number];
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
-const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 const HOME_PRODUCT_CACHE = "homeproducts";
 
 interface RouteContext {
@@ -229,8 +231,14 @@ async function getCachedProduct(productId: string) {
  * Invalidate product caches after successful update.
  *
  * expire: 0 forces the next request to fetch fresh data.
+ * Only the affected section/sleeve shop preset tags are invalidated so
+ * unrelated cached shop views stay warm.
  */
-function invalidateProductCaches(productId: string) {
+function invalidateProductCaches(
+  productId: string,
+  sections: ProductSection[],
+  sleeves: SleeveFilter[]
+) {
   revalidateTag(ADMIN_PRODUCTS_CACHE_TAG, {
     expire: 0,
   });
@@ -239,12 +247,18 @@ function invalidateProductCaches(productId: string) {
     expire: 0,
   });
 
+  revalidateTag(HOME_PRODUCT_CACHE, "max");
+  revalidateTag(getShopPresetCacheTag("all"), "max");
 
-  
-   revalidateTag(HOME_PRODUCT_CACHE, "max");
+  for (const section of new Set(sections)) {
+    revalidateTag(getShopPresetCacheTag(`section:${section}`), "max");
+  }
 
-  // Existing public shop caches.
-  revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
+  for (const sleeve of new Set(sleeves)) {
+    if (sleeve !== "all") {
+      revalidateTag(getShopPresetCacheTag(`sleeve:${sleeve}`), "max");
+    }
+  }
 }
 
 /**
@@ -738,8 +752,12 @@ export async function PATCH(
 
     firestoreUpdated = true;
 
-    // 13. Immediately invalidate relevant server caches.
-    invalidateProductCaches(id);
+    // 13. Immediately invalidate relevant server caches (both old and new section/sleeve).
+    invalidateProductCaches(
+      id,
+      [normalizeProductSection(existingProduct.section), validatedSection],
+      [normalizeSleeveFilter(existingProduct.sleeveVariant), validatedSleeveVariant]
+    );
 
     // 14. Delete removed/replaced images from Firebase Cloud Storage after successful update.
     if (removedPairs.length > 0) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getInitial, getMore } from "@/app/lib/shopProductsServer";
 import {
   DEFAULT_SHOP_FILTERS,
-  isDefaultShopFilters,
+  isCacheableShopFilters,
   normalizeShopFilters,
 } from "@/app/types/shop";
 
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
 
   const normalizedFilters = normalizeShopFilters(rawFilters);
   const cursor = searchParams.get("cursor")?.trim() || "";
-  const isDefaultLatest = !cursor && isDefaultShopFilters(normalizedFilters);
+  const isCacheablePreset = !cursor && isCacheableShopFilters(normalizedFilters);
 
   try {
     const data = cursor
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(data, {
       status: 200,
       headers: {
-        "Cache-Control": isDefaultLatest
+        "Cache-Control": isCacheablePreset
           ? `public, s-maxage=${EIGHT_HOURS_SECONDS}, stale-while-revalidate=600`
           : "no-store, no-cache, must-revalidate, max-age=0",
       },

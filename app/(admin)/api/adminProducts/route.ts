@@ -6,7 +6,12 @@ import {
 import { FieldPath } from "firebase-admin/firestore";
 import { adminDb, adminAuth } from "@/app/lib/firebaseAdmin";
 import { deleteProductImagesFromStorage } from "@/app/lib/productStorageServer";
-import { normalizeProductSection, type ProductSection } from "@/app/types/shop";
+import {
+  getShopPresetCacheTag,
+  normalizeProductSection,
+  normalizeSleeveFilter,
+  type ProductSection,
+} from "@/app/types/shop";
 
 
 export interface ProductData {
@@ -26,7 +31,6 @@ export interface ProductData {
 }
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
-const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 const HOME_PRODUCT_CACHE="homeproducts"
 
 const MAX_PRODUCTS = 10;
@@ -577,10 +581,20 @@ export async function DELETE(req: NextRequest) {
       expire: 0,
     });
 
-    // Also invalidate your existing public shop caches.
-    revalidateTag(SHOP_PRODUCTS_CACHE_TAG, "max");
-    revalidateTag(`product:${productId}`, "max");
+    // Expire single product immediately so a deleted item is not served stale.
+    revalidateTag(`product:${productId}`, {
+      expire: 0,
+    });
     revalidateTag(HOME_PRODUCT_CACHE, "max");
+
+    // Invalidate only affected shop preset caches while keeping unrelated views warm.
+    const deletedSection = normalizeProductSection(existingData.section);
+    const deletedSleeve = normalizeSleeveFilter(existingData.sleeveVariant);
+    revalidateTag(getShopPresetCacheTag("all"), "max");
+    revalidateTag(getShopPresetCacheTag(`section:${deletedSection}`), "max");
+    if (deletedSleeve !== "all") {
+      revalidateTag(getShopPresetCacheTag(`sleeve:${deletedSleeve}`), "max");
+    }
 
     // 7. Delete product images from Firebase Cloud Storage.
     await deleteProductImagesFromStorage({

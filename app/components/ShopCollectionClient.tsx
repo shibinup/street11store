@@ -21,7 +21,7 @@ import {
   DEFAULT_SHOP_FILTERS,
   formatCustomizationMethod,
   formatProductSection,
-  isDefaultShopFilters,
+  isCacheableShopFilters,
   normalizeShopFilters,
   type CustomizationFilter,
   type SectionFilter,
@@ -214,7 +214,7 @@ export default function ShopCollectionClient({
   }, [mobileFiltersOpen]);
 
   const allowInitialServerData =
-    isDefaultShopFilters(committedFilters) || !hasClientNavigated;
+    isCacheableShopFilters(committedFilters) || !hasClientNavigated;
 
   const {
     products,

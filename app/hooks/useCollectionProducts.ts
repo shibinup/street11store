@@ -6,7 +6,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import {
-  isDefaultShopFilters,
+  isCacheableShopFilters,
   normalizeShopFilters,
   type CustomizationFilter,
   type SectionFilter,
@@ -123,14 +123,14 @@ async function fetchCollectionPage(
   const params = buildShopSearchParams(filters, cursor);
   const queryString = params.toString();
   const url = queryString ? `/api/shop?${queryString}` : "/api/shop";
-  const isDefaultLatest = !cursor && isDefaultShopFilters(filters);
+  const isCacheablePreset = !cursor && isCacheableShopFilters(filters);
 
   const response = await fetch(url, {
     method: "GET",
     headers: {
       Accept: "application/json",
     },
-    ...(isDefaultLatest ? {} : { cache: "no-store" as const }),
+    ...(isCacheablePreset ? {} : { cache: "no-store" as const }),
   });
 
   if (!response.ok) {
@@ -149,15 +149,17 @@ async function fetchCollectionPage(
  * TanStack Query hook for the shop/collection page.
  * - Initial load fetches 15 products
  * - Each Show More click loads +8 products via Firestore cursor pagination
- * - Only the default 15 latest products are cached; filters, pagination, and search
- *   bypass cache and always fetch fresh results without redundant mount refetches.
+ * - Standalone homepage/shop landing views (default, full/half/five sleeve,
+ *   normal/kids/imported without secondary filters) are cached client-side;
+ *   combined filters, price/method/search/offer filters, and pagination
+ *   bypass cache and always fetch fresh results.
  */
 export function useCollectionProducts(
   filters: ShopFilterState,
   initialServerData?: ShopPageResponse,
   options?: { allowInitialServerData?: boolean }
 ) {
-  const isDefaultLatest = isDefaultShopFilters(filters);
+  const isCacheablePreset = isCacheableShopFilters(filters);
   const allowInitial = options?.allowInitialServerData ?? true;
 
   const matchesInitial = Boolean(
@@ -192,8 +194,8 @@ export function useCollectionProducts(
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    staleTime: isDefaultLatest ? 5 * 60 * 1000 : 0,
-    gcTime: isDefaultLatest ? 30 * 60 * 1000 : 0,
+    staleTime: isCacheablePreset ? 5 * 60 * 1000 : 0,
+    gcTime: isCacheablePreset ? 30 * 60 * 1000 : 0,
   });
 
   const products = useMemo<ShopProduct[]>(() => {

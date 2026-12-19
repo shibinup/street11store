@@ -12,6 +12,7 @@ import {
 } from "@/app/lib/productStorageServer";
 import { FieldValue } from "firebase-admin/firestore";
 import {
+  getShopPresetCacheTag,
   isValidCustomizationForSection,
   normalizeCustomizationFilter,
   type ProductSection,
@@ -29,7 +30,6 @@ const ALLOWED_SLEEVE_VARIANTS = [
 type SleeveVariant = (typeof ALLOWED_SLEEVE_VARIANTS)[number];
 
 const ADMIN_PRODUCTS_CACHE_TAG = "admin-products";
-const SHOP_PRODUCTS_CACHE_TAG = "shop-products";
 const HOME_PRODUCT_CACHE = "homeproducts";
 
 /**
@@ -386,8 +386,11 @@ export async function POST(request: NextRequest) {
     };
 
     await productRef.set(productData);
- 
-    // 10. Return success response
+
+    // 10. Invalidate affected server caches (admin list, home drops, new product slot,
+    // default shop view, and only the matching section/sleeve preset caches).
+  
+    // 11. Return success response
     return NextResponse.json(
       {
         success: true,

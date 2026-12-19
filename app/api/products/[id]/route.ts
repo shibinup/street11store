@@ -7,6 +7,9 @@ interface ProductRouteContext {
   }>;
 }
 
+const ONE_DAY_SECONDS = 24 * 60 * 60;
+const SEVEN_DAYS_SECONDS = 7 * 24 * 60 * 60;
+
 export async function GET(
   _req: NextRequest,
   context: ProductRouteContext
@@ -47,7 +50,7 @@ export async function GET(
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": `public, s-maxage=${ONE_DAY_SECONDS}, stale-while-revalidate=${SEVEN_DAYS_SECONDS}`,
         },
       }
     );
