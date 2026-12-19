@@ -768,31 +768,8 @@ export default function ShopCollectionClient({
                 </div>
               </div>
 
-              {/* ON SALE / OFFERS FILTER */}
-              <div className="pt-2 border-t border-black/10">
-                <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-black/15 bg-[#F7F5F0] cursor-pointer hover:border-black transition-colors">
-                  <div>
-                    <span className="block font-bebas text-lg uppercase tracking-wider text-black leading-none">
-                      Offers &amp; Sale Only
-                    </span>
-                    <span className="text-[11px] text-black/60">
-                      Show kits with active discounts
-                    </span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={draftFilters.onSale}
-                    onChange={(e) =>
-                      setDraftFilters((prev) => ({
-                        ...prev,
-                        onSale: e.target.checked,
-                      }))
-                    }
-                    className="h-4 w-4 accent-black cursor-pointer shrink-0"
-                  />
-                </label>
-              </div>
-
+              
+             
               {/* APPLY & CLEAR BUTTONS */}
               <div className="pt-3 border-t border-black/10 space-y-2">
                 <button
