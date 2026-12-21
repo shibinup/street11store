@@ -1221,7 +1221,7 @@ export default function CheckoutPageClient() {
                       autoComplete="name"
                       value={form.name}
                       onChange={(e) => updateField("name", e.target.value)}
-                      placeholder="e.g. Arjun Nair"
+                      placeholder="name"
                       aria-invalid={Boolean(errors.name)}
                       className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
                         errors.name
@@ -1252,7 +1252,7 @@ export default function CheckoutPageClient() {
                         autoComplete="tel"
                         value={form.whatsapp}
                         onChange={(e) => updateField("whatsapp", e.target.value)}
-                        placeholder="+91 98765 43210"
+                        placeholder="whatsapp number"
                         aria-invalid={Boolean(errors.whatsapp)}
                         className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
                           errors.whatsapp
@@ -1281,7 +1281,7 @@ export default function CheckoutPageClient() {
                         autoComplete="tel-national"
                         value={form.phone}
                         onChange={(e) => updateField("phone", e.target.value)}
-                        placeholder="+91 98765 43210"
+                        placeholder="+phone number"
                         aria-invalid={Boolean(errors.phone)}
                         className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
                           errors.phone
