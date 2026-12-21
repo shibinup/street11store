@@ -1281,7 +1281,7 @@ export default function CheckoutPageClient() {
                         autoComplete="tel-national"
                         value={form.phone}
                         onChange={(e) => updateField("phone", e.target.value)}
-                        placeholder="+phone number"
+                        placeholder="phone number"
                         aria-invalid={Boolean(errors.phone)}
                         className={`w-full h-12 px-3.5 rounded-xl bg-[#F7F5F0] border-2 text-sm text-black placeholder:text-black/40 focus:outline-none transition-colors ${
                           errors.phone
